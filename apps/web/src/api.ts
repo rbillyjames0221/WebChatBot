@@ -1,5 +1,8 @@
 
+import { demoApi, isShowcase } from './demo';
+
 export async function api<T>(path: string, options: Omit<RequestInit, 'body'> & { body?: BodyInit | object | null } = {}): Promise<T> {
+  if (isShowcase()) return demoApi<T>(path, { method: options.method });
   const headers = new Headers(options.headers);
   let body = options.body;
   if (body && typeof body === 'object' && !(body instanceof FormData) &&

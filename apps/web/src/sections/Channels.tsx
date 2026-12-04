@@ -144,7 +144,7 @@ export function WidgetBuilder({ botId, bots, notify, refresh }: ViewProps) {
         </div>
         <div className={'preview-stage ' + (previewMobile ? 'preview-stage-mobile' : '')}>
           <iframe key={botId + ':' + previewMobile} title={'Chat widget preview for ' + bot.name}
-            src={'/widget.html?bot=' + encodeURIComponent(bot.id) + '&preview=1'} />
+            src={'/widget.html?bot=' + encodeURIComponent(bot.id) + '&preview=1' + (location.pathname.startsWith('/showcase') ? '&mock=1' : '')} />
         </div>
       </Panel>
     </div>

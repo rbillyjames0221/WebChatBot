@@ -1,5 +1,6 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { demoUser, isShowcase } from './demo';
 import {
   Activity, ArrowUpRight, BookOpen, Bot, Boxes, ChartNoAxesCombined, ChevronDown,
   CircleHelp, Code2, Command, Database, Headset, House, Inbox, LifeBuoy,
@@ -41,12 +42,12 @@ const pages = groups.flatMap(g => g.pages);
 const pageKeys = pages.map(p => p.key);
 const initialPage = pageKeys.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
 
-function Landing({ open }: { open: () => void }) {
+function Landing({ open, openPreview }: { open: () => void; openPreview: () => void }) {
   return <div className="site">
     <header className="site-nav shell">
       <a className="brand" href="/" aria-label="WebChatBot home"><span className="brand-mark"><Command size={21} /></span>WebChatBot</a>
       <nav aria-label="Website"><a href="#features">Product</a><a href="#channels">Channels</a><a href="#how">How it works</a></nav>
-      <Button tone="secondary" onClick={open}>Open dashboard <ArrowUpRight size={15} /></Button>
+      <Button tone="secondary" onClick={openPreview}>View live UI preview <ArrowUpRight size={15} /></Button>
     </header>
     <main>
       <section className="hero">
@@ -55,7 +56,7 @@ function Landing({ open }: { open: () => void }) {
             <div className="hero-kicker"><span className="hero-kicker-bar" /> ONE WORKSPACE. EVERY CONVERSATION.</div>
             <h1>Answers that know.<br /><em>Support that cares.</em></h1>
             <p>Connect the knowledge behind your business to conversations across your website, Messenger, WhatsApp, and Telegram. One inbox for AI and people.</p>
-            <div className="hero-actions"><Button tone="primary" onClick={open}>Open your workspace <ArrowUpRight size={17} /></Button><a href="#how" className="hero-subtle">Explore the platform <span aria-hidden="true">↓</span></a></div>
+            <div className="hero-actions"><Button tone="primary" onClick={openPreview}>Explore the interactive preview <ArrowUpRight size={17} /></Button><a href="#how" className="hero-subtle">Explore the platform <span aria-hidden="true">↓</span></a></div>
             <div className="hero-proof"><Shield size={16} /> Grounded answers with source references. Human control when it matters.</div>
           </div>
           <div className="hero-console" aria-label="Illustrative conversation interface">
@@ -101,7 +102,7 @@ function Landing({ open }: { open: () => void }) {
         ].map(([n,title,desc]) => <div key={n} className="step"><span>{n}</span><h3>{title}</h3><p>{desc}</p></div>)}</div>
       </section>
     </main>
-    <footer className="site-footer"><div className="shell"><span>WebChatBot</span><small>Knowledge-grounded conversations. Built for teams.</small><button onClick={open}>Go to dashboard ↗</button></div></footer>
+    <footer className="site-footer"><div className="shell"><span>WebChatBot</span><small>Knowledge-grounded conversations. Built for teams.</small><button onClick={open}>Dashboard sign-in ↗</button></div></footer>
   </div>;
 }
 function Login({ signedIn }: { signedIn: (user: User) => void }) {
@@ -139,6 +140,7 @@ function Dashboard({ user, signOut }: { user: User; signOut: () => void }) {
     localStorage.setItem('wcb-theme', theme);
   }, [theme]);
   useEffect(() => {
+    if (isShowcase()) return;
     const source = new EventSource('/api/events');
     source.onopen = () => setLive(true);
     source.onerror = () => setLive(false);
@@ -157,7 +159,7 @@ function Dashboard({ user, signOut }: { user: User; signOut: () => void }) {
     return () => clearTimeout(timer);
   }, [notice]);
   const navigate = (next: string) => {
-    setPage(next); setMobileNav(false); history.replaceState(null, '', '/app#' + next);
+    setPage(next); setMobileNav(false); history.replaceState(null, '', (isShowcase() ? '/showcase' : '/app') + '#' + next);
   };
   const ctx: ViewProps = {
     botId, bots, revision, notify: setNotice,
@@ -210,12 +212,13 @@ function Dashboard({ user, signOut }: { user: User; signOut: () => void }) {
           <div className="crumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{current.label}</strong></div>
         </div>
         <div className="topbar-actions">
-          <div className={'connection-state ' + (live ? 'online' : 'offline')} title={live ? 'Activity stream connected' : 'Activity stream reconnecting'}>{live ? 'Live updates' : 'Reconnecting'}</div>
+          <div className={'connection-state ' + (live ? 'online' : 'offline')} title={live ? 'Activity stream connected' : 'Activity stream reconnecting'}>{isShowcase() ? 'Sample data' : (live ? 'Live updates' : 'Reconnecting')}</div>
           <button className="icon-button" type="button" aria-label={theme === 'light' ? 'Enable dark theme' : 'Enable light theme'} onClick={() => setTheme(v => v === 'light' ? 'dark' : 'light')}>{theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}</button>
           <span className="topbar-avatar">{user.email.charAt(0).toUpperCase()}</span>
         </div>
       </header>
       <div className="page-wrap">
+        {isShowcase() && <div className="demo-banner" role="status"><strong>INTERACTIVE UI PREVIEW</strong><span>Sample data only · No live AI, database, or messaging providers are connected to this preview.</span></div>}
         <div className="page-top"><div><div className="page-overline">WEBCHATBOT / {current.label.toUpperCase()}</div><h1>{current.label}</h1></div>
           {['knowledge','feeds','questions','playground','widget'].includes(page) && bots.length > 0 && <label className="bot-choice">Assistant<select value={botId} onChange={e => setBotId(e.target.value)}>
             {bots.map(bot => <option key={bot.id} value={bot.id}>{bot.name}</option>)}
@@ -241,16 +244,22 @@ function Dashboard({ user, signOut }: { user: User; signOut: () => void }) {
 export default function App() {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
-  const [inApp, setInApp] = useState(() => location.pathname.startsWith('/app'));
+  const [inApp, setInApp] = useState(() => location.pathname.startsWith('/app') || isShowcase());
   useEffect(() => {
-    api<{ user: User | null }>('/auth/me').then(result => setUser(result.user)).catch(() => {}).finally(() => setLoading(false));
-    const changed = () => setInApp(location.pathname.startsWith('/app'));
+    if (isShowcase()) {
+      setUser(demoUser);
+      setLoading(false);
+    } else {
+      api<{ user: User | null }>('/auth/me').then(result => setUser(result.user)).catch(() => {}).finally(() => setLoading(false));
+    }
+    const changed = () => setInApp(location.pathname.startsWith('/app') || isShowcase());
     addEventListener('popstate', changed); return () => removeEventListener('popstate', changed);
   }, []);
   const open = () => { history.pushState(null, '', '/app#overview'); setInApp(true); };
-  const signOut = async () => { await api('/auth/logout', { method: 'POST' }); setUser(null); history.pushState(null, '', '/'); setInApp(false); };
+  const openPreview = () => { history.pushState(null, '', '/showcase#overview'); setUser(demoUser); setInApp(true); };
+  const signOut = async () => { if (!isShowcase()) await api('/auth/logout', { method: 'POST' }); setUser(null); history.pushState(null, '', '/'); setInApp(false); };
   if (loading) return <div className="boot-screen"><span className="brand-mark"><Command size={25} /></span><Busy /></div>;
-  if (!inApp) return <Landing open={open} />;
+  if (!inApp) return <Landing open={open} openPreview={openPreview} />;
   if (!user) return <Login signedIn={setUser} />;
   return <Dashboard user={user} signOut={() => { void signOut(); }} />;
 }
