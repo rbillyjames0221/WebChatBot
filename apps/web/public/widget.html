@@ -1,0 +1,232 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>WebChatBot chat</title>
+<style>
+:root { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; --accent:#205b4c; --ink:#1c302b; --muted:#718079; --line:#e1e8e3; --paper:#fff; --subtle:#f6f8f6; color:var(--ink); }
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; overflow:hidden; }
+button,input { font:inherit; }
+button { cursor:pointer; }
+button:focus-visible,input:focus-visible,summary:focus-visible { outline:3px solid #d9785d; outline-offset:2px; }
+button:disabled { opacity:.45; cursor:not-allowed; }
+.widget { display:flex; flex-direction:column; height:100dvh; min-height:0; background:var(--paper); }
+.head { display:flex; align-items:center; gap:11px; padding:17px; border-bottom:1px solid var(--line); color:var(--ink); flex:none; }
+.badge { width:38px; height:38px; border-radius:11px; flex:none; background:var(--accent); display:grid; place-items:center; font-size:17px; font-weight:800; color:white; }
+.head-copy { display:flex; flex-direction:column; gap:4px; flex:1; min-width:0; }
+.head-copy strong { font-size:14px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.head-copy small { font-size:11px; color:var(--muted); }
+.head button { width:36px; height:36px; display:grid; place-items:center; background:transparent; border:1px solid var(--line); border-radius:9px; font-size:19px; color:var(--ink); }
+.chat { flex:1; min-height:0; padding:18px 16px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; background:var(--subtle); }
+.welcome { display:flex; flex-direction:column; gap:6px; margin:5px 0 14px; }
+.welcome strong { font-size:19px; font-weight:800; letter-spacing:-.03em; }
+.welcome p { font-size:13px; line-height:1.65; color:#4e685c; margin:0; }
+.message { display:flex; flex-direction:column; gap:6px; max-width:87%; }
+.message.user { align-self:end; align-items:end; }
+.message.assistant,.message.agent { align-self:start; }
+.message label { display:block; font-size:10px; color:var(--muted); font-weight:700; }
+.bubble { padding:12px 14px; font-size:13px; line-height:1.6; border:1px solid var(--line); border-radius:12px 12px 12px 3px; white-space:pre-wrap; overflow-wrap:anywhere; background:white; }
+.message.user .bubble { background:#d9efe4; border:0; border-radius:12px 12px 3px 12px; }
+.source { margin-top:3px; font-size:11px; color:var(--accent); }
+.source summary { cursor:pointer; font-weight:700; }
+.source-item { padding:8px; background:white; border:1px solid var(--line); border-radius:7px; margin-top:6px; color:var(--ink); }
+.source-item strong { font-size:11px; }
+.source-item p { font-size:10px; line-height:1.5; margin:4px 0 0; color:var(--muted); }
+.suggestions { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
+.suggestions button { border:1px solid #cbded4; background:white; border-radius:9px; color:var(--accent); font-size:11px; padding:9px 10px; text-align:left; }
+.suggestions:empty { display:none; }
+.compose { padding:13px; border-top:1px solid var(--line); display:flex; gap:8px; align-items:center; background:var(--paper); flex:none; }
+.compose input { min-width:0; flex:1; background:var(--subtle); border:1px solid var(--line); padding:11px 13px; border-radius:9px; font-size:13px; color:var(--ink); }
+.compose button { border:0; min-width:43px; height:43px; border-radius:9px; background:var(--accent); color:white; font-size:17px; font-weight:700; }
+.foot { font-size:10px; text-align:center; color:var(--muted); background:var(--paper); padding:0 0 max(9px,env(safe-area-inset-bottom)); }
+.status { display:none; font-size:11px; padding:9px 12px; color:#8b4432; background:#fff0e9; border-top:1px solid #f0cbbe; }
+.status.visible { display:block; }
+.status button { margin-left:7px; font-weight:700; background:none; border:0; color:#783f32; text-decoration:underline; }
+@media (prefers-color-scheme:dark) {
+  :root { color-scheme:dark; --ink:#e6f2eb; --muted:#c6d8ce; --paper:#1c2b26; --subtle:#17241f; --line:#354941; }
+  .welcome p { color:var(--muted); }
+  .bubble,.source-item,.suggestions button { background:#2a3a33; }
+  .message.user .bubble { background:#355a49; }
+  .suggestions button { border-color:var(--line); }
+}
+</style>
+</head>
+<body>
+<div class="widget">
+  <header class="head">
+    <div class="badge" aria-hidden="true">W</div>
+    <div class="head-copy"><strong id="bot-name">Support assistant</strong><small>Ask a question or talk to our team</small></div>
+    <button type="button" aria-label="Close chat" id="close">×</button>
+  </header>
+  <main class="chat" id="chat" role="log" aria-label="Conversation" aria-live="polite">
+    <div class="welcome"><strong>How can we help?</strong><p id="greeting">Connecting to the assistant…</p></div>
+    <div class="suggestions" id="suggestions" aria-label="Suggested questions"></div>
+    <div id="messages" style="display:contents"></div>
+  </main>
+  <div id="status" class="status" role="alert"><span id="status-message"></span><button id="retry" type="button">Retry</button></div>
+  <form class="compose" id="form">
+    <label for="input" class="visually-hidden" style="position:absolute;width:1px;height:1px;overflow:hidden">Message</label>
+    <input id="input" type="text" maxlength="4000" autocomplete="off" placeholder="Type your message..." aria-label="Type your message" required />
+    <button id="send" type="submit" aria-label="Send message">↑</button>
+  </form>
+  <footer class="foot">Powered by WebChatBot</footer>
+</div>
+<script>
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var botId = params.get('bot') || '';
+  var preview = params.get('preview') === '1';
+  var allowed = true;
+  var bot = null;
+  var pending = false;
+  var known = '';
+  var messages = document.getElementById('messages');
+  var list = document.getElementById('chat');
+  var input = document.getElementById('input');
+  var status = document.getElementById('status');
+  var statusText = document.getElementById('status-message');
+  var suggestions = document.getElementById('suggestions');
+  var seen = new Set();
+  var visitor = '';
+  try {
+    var storageKey = 'webchatbot-visitor:' + botId;
+    visitor = localStorage.getItem(storageKey) || crypto.randomUUID();
+    localStorage.setItem(storageKey, visitor);
+  } catch (_e) { visitor = crypto.randomUUID(); }
+  function showError(message) {
+    statusText.textContent = message;
+    status.classList.add('visible');
+  }
+  function clearError() { status.classList.remove('visible'); statusText.textContent = ''; }
+  function bubble(sender, text, references, key) {
+    if (key && seen.has(key)) return null;
+    if (key) seen.add(key);
+    var outer = document.createElement('section');
+    outer.className = 'message ' + (sender === 'user' ? 'user' : sender === 'agent' ? 'agent' : 'assistant');
+    var by = document.createElement('label');
+    by.textContent = sender === 'user' ? 'You' : sender === 'agent' ? 'Support agent' : 'Assistant';
+    outer.appendChild(by);
+    var textNode = document.createElement('div');
+    textNode.className = 'bubble';
+    textNode.textContent = text;
+    outer.appendChild(textNode);
+    if (references && references.length) {
+      var sources = document.createElement('details'); sources.className = 'source';
+      var summary = document.createElement('summary'); summary.textContent = references.length + ' reference(s)'; sources.appendChild(summary);
+      references.forEach(function (reference) {
+        var ref = document.createElement('div'); ref.className = 'source-item';
+        var title = document.createElement('strong'); title.textContent = reference.title || 'Source'; ref.appendChild(title);
+        if (reference.snippet) {
+          var snippet = document.createElement('p'); snippet.textContent = reference.snippet; ref.appendChild(snippet);
+        }
+        sources.appendChild(ref);
+      });
+      outer.appendChild(sources);
+    }
+    messages.appendChild(outer);
+    list.scrollTop = list.scrollHeight;
+    return outer;
+  }
+  async function request(path, body) {
+    var response = await fetch('/api/public/bots/' + botId + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'content-type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'omit'
+    });
+    var result = await response.json().catch(function () { return {}; });
+    if (!response.ok) throw new Error(result.error || 'HTTP ' + response.status);
+    return result;
+  }
+  async function loadHistory() {
+    if (!bot || !allowed) return;
+    var history = await request('/history', { visitorId: visitor });
+    (history.messages || []).forEach(function (m) {
+      bubble(m.sender, m.body, m.references_json, m.id);
+    });
+  }
+  async function init() {
+    try {
+      bot = await request('', null);
+      document.getElementById('bot-name').textContent = bot.name || 'Support assistant';
+      document.getElementById('greeting').textContent = bot.greeting || 'How can I help?';
+      if (/^#[0-9a-f]{6}$/i.test(bot.accent || '')) {
+        document.documentElement.style.setProperty('--accent', bot.accent);
+        window.parent.postMessage({ type: 'webchatbot:theme', accent: bot.accent }, '*');
+      }
+      if (preview) { allowed = true; } else if (Array.isArray(bot.allowed_origins) && bot.allowed_origins.length) {
+        // The host origin is delivered through a browser-authenticated postMessage event below.
+        allowed = false; input.disabled = true;
+        showError('Waiting to verify this website origin.');
+      }
+      if (allowed) {
+        await loadHistory();
+        try {
+          var response = await request('/questions', null);
+          (response.questions || []).slice(0, 3).forEach(function (question) {
+            var button = document.createElement('button');
+            button.type = 'button'; button.textContent = question;
+            button.addEventListener('click', function () { input.value = question; input.focus(); });
+            suggestions.appendChild(button);
+          });
+        } catch (_ignored) {}
+      }
+    } catch (e) {
+      showError('Unable to load assistant: ' + e.message);
+      input.disabled = true;
+    }
+  }
+  window.addEventListener('message', function (event) {
+    if (event.source !== window.parent) return;
+    if (event.data && event.data.type === 'webchatbot:parent' && bot) {
+      if (Array.isArray(bot.allowed_origins) && bot.allowed_origins.length &&
+          !bot.allowed_origins.includes(event.origin)) {
+        allowed = false; input.disabled = true;
+        showError('This assistant is not enabled for this website.');
+      } else {
+        allowed = true; input.disabled = false; clearError();
+        loadHistory().catch(function (e) { showError(e.message); });
+      }
+    }
+    if (event.data && event.data.type === 'webchatbot:focus') input.focus();
+  });
+  async function sendMessage(event) {
+    if (event) event.preventDefault();
+    var text = input.value.trim();
+    if (!text || pending || !allowed || !bot) return;
+    pending = true; document.getElementById('send').disabled = true; clearError();
+    var waiting = bubble('ai', 'Checking available knowledge…', null, null);
+    try {
+      await request('/message', { visitorId: visitor, body: text });
+      input.value = '';
+      if (waiting) waiting.remove();
+      await loadHistory();
+    } catch (e) {
+      if (waiting) waiting.remove();
+      showError('Message not sent: ' + e.message);
+      input.value = text;
+    } finally {
+      pending = false; document.getElementById('send').disabled = false;
+      input.focus();
+    }
+  }
+  document.getElementById('form').addEventListener('submit', sendMessage);
+  document.getElementById('retry').addEventListener('click', function () {
+    clearError();
+    if (!bot) init(); else loadHistory().catch(function (e) { showError(e.message); });
+  });
+  document.getElementById('close').addEventListener('click', function () {
+    window.parent.postMessage({ type: 'webchatbot:close' }, '*');
+  });
+  setInterval(function () {
+    if (bot && allowed && !document.hidden && !pending) loadHistory().catch(function () { showError('Connection lost. Retry to reload messages.'); });
+  }, 5000);
+  init();
+})();
+</script>
+</body>
+</html>
