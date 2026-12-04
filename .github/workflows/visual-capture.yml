@@ -1,0 +1,71 @@
+name: Real browser screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/visual-capture.yml', 'apps/web/e2e/capture.mjs']
+permissions:
+  contents: write
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: webchatbot
+          POSTGRES_PASSWORD: webchatbot
+          POSTGRES_DB: webchatbot
+        ports: ['5434:5432']
+        options: >-
+          --health-cmd "pg_isready -U webchatbot -d webchatbot"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://webchatbot:webchatbot@127.0.0.1:5434/webchatbot
+      BOOTSTRAP_ADMIN_EMAIL: screenshot-admin@example.com
+      BOOTSTRAP_ADMIN_PASSWORD: synthetic-only-test-password
+      APP_ORIGIN: http://127.0.0.1:4001
+      PUBLIC_BASE_URL: http://127.0.0.1:4001
+      NODE_ENV: development
+      OLLAMA_BASE_URL: ''
+      OLLAMA_CHAT_MODEL: ''
+      OLLAMA_EMBED_MODEL: ''
+      QDRANT_URL: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund @playwright/test@1.57.0
+          npx playwright install chromium --with-deps
+      - run: npm run build
+      - name: Start application
+        run: |
+          node apps/server/dist/main.js >/tmp/webchatbot.log 2>&1 &
+          for i in $(seq 1 35); do
+            if curl -fsS http://127.0.0.1:4001/api/health >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/webchatbot.log
+          exit 1
+      - name: Visit running app and capture actual screenshots
+        run: node apps/web/e2e/capture.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webchatbot-screenshots
+          path: docs/screenshots/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Publish synthetic screenshot gallery to separate branch
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B screenshots/preview
+          git add docs/screenshots/
+          git commit -m "docs: Playwright screenshots from running WebChatBot"
+          git push --force origin HEAD:refs/heads/screenshots/preview
