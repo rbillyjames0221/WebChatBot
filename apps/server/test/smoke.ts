@@ -225,7 +225,80 @@ async function smoke() {
     assert.equal(csv.statusCode, 200);
     assert.ok(csv.body.includes('Form issue') && csv.headers['content-type']?.includes('text/csv'));
 
-    console.log('PASS API integration: health, auth, origin defense, Q&A, documents, web chat, inbox takeover, agent reply, verified webhooks, audit, feed safety, tickets, ticket notes, feedback, labels and privacy');
+
+    const createdAgent = await app.inject({
+      method:'POST', url:'/api/team', headers:authHeaders,
+      payload:{email:'agent-unit@example.com',role:'agent',password:'strong-agent-temporary-password'}
+    });
+    assert.equal(createdAgent.statusCode,200,createdAgent.body);
+    const agentId = createdAgent.json().user.id as string;
+    assert.equal(createdAgent.json().user.role,'agent');
+    assert.equal(createdAgent.body.includes('password_hash'),false,
+      'Password hashes must never leave the staff API.');
+    const agentLogin = await app.inject({
+      method:'POST',url:'/api/auth/login',
+      payload:{email:'agent-unit@example.com',password:'strong-agent-temporary-password'}
+    });
+    assert.equal(agentLogin.statusCode,200,agentLogin.body);
+    const agentSetCookie = agentLogin.headers['set-cookie'];
+    const agentCookie = (Array.isArray(agentSetCookie)?agentSetCookie[0]:agentSetCookie||'').split(';')[0];
+    const agentHeaders = { cookie: agentCookie };
+    const agentTickets = await app.inject({method:'GET',url:'/api/tickets',headers:agentHeaders});
+    assert.equal(agentTickets.statusCode,200,'Support agent may inspect tickets.');
+    const agentNote = await app.inject({
+      method:'POST',url:'/api/tickets/'+ticketId+'/notes',headers:agentHeaders,
+      payload:{body:'Follow-up update from a support agent.'}
+    });
+    assert.equal(agentNote.statusCode,200,'Support agent may update tickets.');
+    const forbiddenConfig = await app.inject({
+      method:'POST',url:'/api/bots',headers:agentHeaders,
+      payload:{name:'Do not let agents create this assistant'}
+    });
+    assert.equal(forbiddenConfig.statusCode,403,'Support agents may not modify assistant configuration.');
+    const agentCannotInvite = await app.inject({
+      method:'POST',url:'/api/team',headers:agentHeaders,
+      payload:{email:'attack@example.com',role:'admin',password:'another-long-secret'}
+    });
+    assert.equal(agentCannotInvite.statusCode,403,'Team administration is owner-only.');
+
+    const createdViewer = await app.inject({
+      method:'POST',url:'/api/team',headers:authHeaders,
+      payload:{email:'viewer-unit@example.com',role:'viewer',password:'strong-viewer-temporary-password'}
+    });
+    assert.equal(createdViewer.statusCode,200,createdViewer.body);
+    const viewerLogin = await app.inject({
+      method:'POST',url:'/api/auth/login',
+      payload:{email:'viewer-unit@example.com',password:'strong-viewer-temporary-password'}
+    });
+    assert.equal(viewerLogin.statusCode,200,viewerLogin.body);
+    const viewerSetCookie = viewerLogin.headers['set-cookie'];
+    const viewerCookie = (Array.isArray(viewerSetCookie)?viewerSetCookie[0]:viewerSetCookie||'').split(';')[0];
+    const blockedViewer = await app.inject({
+      method:'PATCH',url:'/api/tickets/'+ticketId,headers:{cookie:viewerCookie},
+      payload:{priority:'urgent'}
+    });
+    assert.equal(blockedViewer.statusCode,403,'Read-only role must not mutate tickets.');
+
+    const agentDisabled = await app.inject({
+      method:'PATCH',url:'/api/team/'+agentId,headers:authHeaders,
+      payload:{active:false}
+    });
+    assert.equal(agentDisabled.statusCode,200,agentDisabled.body);
+    const revokedSession = await app.inject({method:'GET',url:'/api/tickets',headers:agentHeaders});
+    assert.equal(revokedSession.statusCode,401,'Deactivating team account must revoke active sessions.');
+    const disabledLogin = await app.inject({
+      method:'POST',url:'/api/auth/login',
+      payload:{email:'agent-unit@example.com',password:'strong-agent-temporary-password'}
+    });
+    assert.equal(disabledLogin.statusCode,401,'Deactivated users must not sign back in.');
+
+    const ownerCannotDisable = await app.inject({
+      method:'PATCH',url:'/api/team/'+login.json().user.id,headers:authHeaders,
+      payload:{active:false}
+    });
+    assert.equal(ownerCannotDisable.statusCode,403,'Workspace owner cannot be deactivated.');
+
+    console.log('PASS API integration: health, auth, origin defense, Q&A, documents, web chat, inbox takeover, agent reply, verified webhooks, audit, feed safety, tickets, ticket notes, feedback, labels, privacy and staff role enforcement');
   } finally {
     await app.close();
     await pool.end();
