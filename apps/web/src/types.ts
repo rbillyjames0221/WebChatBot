@@ -8,6 +8,7 @@ export type Bot = {
 export type Conversation = {
   id: string; bot_id: string; bot_name: string; channel: string; mode: 'ai'|'human';
   status: 'open'|'closed'; contact_name: string; last_message_at: string; preview: string | null;
+  tags?: string[]; assigned_to?: string|null; assignee_email?: string|null;
 };
 export type Message = {
   id: string; sender: 'user'|'ai'|'agent'|'system'; body: string;
