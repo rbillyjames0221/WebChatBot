@@ -1,6 +1,7 @@
 
 import { ArrowUpRight, BookOpen, Bot, CircleAlert, Inbox, MessageSquareText, PlugZap } from 'lucide-react';
 import { prettyDate } from '../api';
+import { isShowcase } from '../demo';
 import { useData } from '../useData';
 import { ActionLink, Busy, Empty, ErrorBox, Heading, Panel } from '../ui';
 import type { ViewProps } from '../types';
@@ -22,7 +23,7 @@ export function Overview({ revision, navigate }: ViewProps) {
     { label: 'Knowledge sources', value: data.stats.documents, icon: BookOpen, action: 'knowledge', detail: data.stats.faqs + ' verified Q&A entries' }
   ];
   return <>
-    <Heading title="At a glance" subtitle="Real activity and knowledge from your workspace. No sample metrics." />
+    <Heading title="At a glance" subtitle={isShowcase() ? "Explore illustrative activity and sample workspace metrics." : "Real activity and knowledge from your workspace. No sample metrics."} />
     <div className="stat-grid">
       {items.map(item => {
         const Icon = item.icon;
@@ -38,7 +39,7 @@ export function Overview({ revision, navigate }: ViewProps) {
       <button type="button" onClick={() => navigate('activity')}>View activity <ArrowUpRight size={15} /></button>
     </div>}
     <div className="overview-grid">
-      <Panel><div className="panel-title"><div><h3>Recent activity</h3><p>Changes from real events in the workspace.</p></div><ActionLink onClick={() => navigate('activity')}>View all</ActionLink></div>
+      <Panel><div className="panel-title"><div><h3>Recent activity</h3><p>{isShowcase() ? "Example activity shown for design review." : "Changes from real events in the workspace."}</p></div><ActionLink onClick={() => navigate('activity')}>View all</ActionLink></div>
         {data.recent.length ? <div className="activity-list">
           {data.recent.map((item, index) => <div className="activity-item" key={index}><span className="activity-glyph" aria-hidden="true">{item.event_type.includes('message') ? '↗' : '∙'}</span>
             <div><strong>{item.event_type.replaceAll('.', ' ')}</strong><small>{prettyDate(item.created_at)}</small></div></div>)}

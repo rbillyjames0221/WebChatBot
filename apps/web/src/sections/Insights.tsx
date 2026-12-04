@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { ArrowUp, Bot, CircleCheck, Code2, Database, Globe2, Headset, ShieldAlert } from 'lucide-react';
 import { api, prettyDate, shortDate } from '../api';
 import { useData } from '../useData';
+import { isShowcase } from '../demo';
 import { Button, Busy, Empty, ErrorBox, Heading, Panel, State } from '../ui';
 import type { ViewProps } from '../types';
 
@@ -55,7 +56,7 @@ export function Analytics({ revision }: ViewProps) {
   const { data, error, loading } = useData<ChartData>('/analytics', revision);
   const max = Math.max(1, ...(data?.daily.map(d => d.messages) || []));
   return <>
-    <Heading title="Analytics" subtitle="Recorded messages and provider deliveries. Only observed data is shown." />
+    <Heading title="Analytics" subtitle={isShowcase() ? "Illustrative message trends and delivery statistics." : "Recorded messages and provider deliveries. Only observed data is shown."} />
     <ErrorBox message={error} />{loading && !data ? <Busy /> : <div className="two-columns">
       <Panel><div className="panel-title"><div><h3>Messages over time</h3><p>Last 14 days, grouped by UTC date.</p></div></div>
         {data?.daily.length ? <div className="bar-chart" aria-label="Daily message counts">
