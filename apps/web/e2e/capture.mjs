@@ -127,6 +127,10 @@ try {
   await page.screenshot({ path: directory + '/16-dark-mode.png', fullPage: true, animations: 'disabled' });
   await page.goto(host+'/widget.html?bot='+encodeURIComponent(id)+'&preview=1',{waitUntil:'domcontentloaded'});
   await page.locator('#open-report').waitFor();
+  await page.waitForFunction(() => {
+    const text = document.getElementById('greeting')?.textContent;
+    return Boolean(text && !text.includes('Connecting'));
+  }, null, { timeout: 12000 });
   await page.locator('#open-report').click();
   await page.locator('#report-form').waitFor({state:'visible'});
   await page.screenshot({ path:directory+'/24-widget-report-form.png',fullPage:true,animations:'disabled' });
