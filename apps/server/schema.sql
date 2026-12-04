@@ -166,3 +166,6 @@ CREATE TABLE IF NOT EXISTS message_feedback (
   UNIQUE(message_id,visitor_id)
 );
 CREATE INDEX IF NOT EXISTS message_feedback_bot_idx ON message_feedback(bot_id,created_at DESC);
+
+-- Staff accounts can be disabled without deleting their audit history.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
