@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { adminRoutes, publicRoutes } from './routes.js';
 import { webhookRoutes } from './webhooks.js';
+import { publicSupportRoutes, supportRoutes } from './support.js';
 
 export async function buildApp() {
   const app = Fastify({ logger: true, bodyLimit: 2 * 1024 * 1024, trustProxy: false });
@@ -29,7 +30,9 @@ export async function buildApp() {
   });
   app.get('/api/health', async () => ({ ok: true, service: 'webchatbot-api' }));
   await app.register(publicRoutes, { prefix: '/api' });
+  await app.register(publicSupportRoutes, { prefix: '/api' });
   await app.register(adminRoutes, { prefix: '/api' });
+  await app.register(supportRoutes, { prefix: '/api' });
   await app.register(webhookRoutes, { prefix: '/webhooks' });
 
   const webDist = fileURLToPath(new URL('../../web/dist/', import.meta.url));

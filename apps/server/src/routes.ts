@@ -275,7 +275,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get('/conversations', async req => {
     const filters = z.object({ status: z.enum(['open','closed','all']).default('open') }).parse(req.query);
     const rows = await query(
-      "SELECT c.id,c.bot_id,c.channel,c.mode,c.status,c.contact_name,c.last_message_at,b.name AS bot_name,(SELECT m.body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS preview FROM conversations c JOIN bots b ON b.id=c.bot_id WHERE c.workspace_id=$1 AND ($2='all' OR c.status=$2) ORDER BY c.last_message_at DESC LIMIT 100",
+      "SELECT c.id,c.bot_id,c.channel,c.mode,c.status,c.contact_name,c.last_message_at,c.tags,c.assigned_to,u.email AS assignee_email,b.name AS bot_name,(SELECT m.body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS preview FROM conversations c JOIN bots b ON b.id=c.bot_id LEFT JOIN users u ON u.id=c.assigned_to WHERE c.workspace_id=$1 AND ($2='all' OR c.status=$2) ORDER BY c.last_message_at DESC LIMIT 100",
       [WORKSPACE_ID, filters.status]);
     return { conversations: rows };
   });

@@ -167,7 +167,7 @@ export async function supportRoutes(app: FastifyInstance) {
     await findTicket(req.params.id);
     const input=ticketChange.parse(req.body);
     const changes=Object.entries(input);
-    if (!changes.length) return { error: 'No changes supplied.' };
+    if (!changes.length) throw Object.assign(new Error('No changes supplied.'), { statusCode: 400 });
     if (input.assignedTo) {
       const [assignee]=await query<{ id: string }>(
         'SELECT id FROM users WHERE id=$1 AND workspace_id=$2',
@@ -213,7 +213,7 @@ export async function supportRoutes(app: FastifyInstance) {
       tags: z.array(z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,28}$/)).max(12).optional(),
       assignedTo: uuid.nullable().optional()
     }).strict().parse(req.body);
-    if (input.tags === undefined && input.assignedTo === undefined) return { error: 'No changes supplied.' };
+    if (input.tags === undefined && input.assignedTo === undefined) throw Object.assign(new Error('No changes supplied.'), { statusCode: 400 });
     if (input.assignedTo) {
       const [assignee]=await query<{ id: string }>(
         'SELECT id FROM users WHERE id=$1 AND workspace_id=$2',
@@ -221,8 +221,8 @@ export async function supportRoutes(app: FastifyInstance) {
       if (!assignee) throw notFound('Assignee not found.');
     }
     const [conversation]=await query(
-      'UPDATE conversations SET tags=COALESCE($1,tags),assigned_to=$2 WHERE id=$3 AND workspace_id=$4 RETURNING id,tags,assigned_to',
-      [input.tags===undefined?null:Array.from(new Set(input.tags)),input.assignedTo??null,req.params.id,WORKSPACE_ID]);
+      'UPDATE conversations SET tags=COALESCE($1,tags),assigned_to=CASE WHEN $2::boolean THEN $3::uuid ELSE assigned_to END WHERE id=$4 AND workspace_id=$5 RETURNING id,tags,assigned_to',
+      [input.tags===undefined?null:Array.from(new Set(input.tags)),input.assignedTo!==undefined,input.assignedTo??null,req.params.id,WORKSPACE_ID]);
     await activity('conversation.updated',req.params.id);
     await audit(signedIn(req).id,'conversation.labels',{ conversationId: req.params.id });
     return { conversation };
