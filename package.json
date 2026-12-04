@@ -1,0 +1,17 @@
+{
+  "name": "webchatbot",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/*"],
+  "engines": { "node": ">=20.11.0" },
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB \"npm run dev -w @webchatbot/server\" \"npm run dev -w @webchatbot/web\"",
+    "worker": "npm run worker -w @webchatbot/server",
+    "build": "npm run build -w @webchatbot/server && npm run build -w @webchatbot/web",
+    "typecheck": "npm run typecheck -w @webchatbot/server && npm run typecheck -w @webchatbot/web",
+    "test": "npm run test -w @webchatbot/server",
+    "migrate": "npm run migrate -w @webchatbot/server",
+    "unslop": "npx --yes unslop-anything detect --platform web --fail-on noticeable apps/web/src"
+  },
+  "devDependencies": { "concurrently": "^9.2.0", "typescript": "^5.8.3" }
+}
