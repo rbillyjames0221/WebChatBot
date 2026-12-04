@@ -104,3 +104,68 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   user_id uuid REFERENCES users(id), action text NOT NULL, detail jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+
+-- Support operations, feedback and case management. All records are workspace scoped.
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT ARRAY[]::text[];
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS assigned_to uuid REFERENCES users(id) ON DELETE SET NULL;
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  ticket_number bigint GENERATED ALWAYS AS IDENTITY UNIQUE,
+  workspace_id uuid NOT NULL REFERENCES workspaces(id),
+  bot_id uuid NOT NULL REFERENCES bots(id),
+  conversation_id uuid REFERENCES conversations(id) ON DELETE SET NULL,
+  contact_name text NOT NULL,
+  contact_email text NOT NULL,
+  subject text NOT NULL,
+  description text NOT NULL,
+  status text NOT NULL DEFAULT 'open'
+    CHECK (status IN ('open','in_progress','resolved','closed')),
+  priority text NOT NULL DEFAULT 'normal'
+    CHECK (priority IN ('low','normal','high','urgent')),
+  source text NOT NULL DEFAULT 'widget',
+  assigned_to uuid REFERENCES users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS tickets_workspace_status_idx
+  ON tickets(workspace_id,status,updated_at DESC);
+CREATE INDEX IF NOT EXISTS tickets_conversation_idx ON tickets(conversation_id);
+
+CREATE TABLE IF NOT EXISTS ticket_notes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  ticket_id uuid NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  author_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ticket_notes_ticket_idx ON ticket_notes(ticket_id,created_at);
+
+CREATE TABLE IF NOT EXISTS conversation_notes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  author_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS conversation_notes_conversation_idx
+  ON conversation_notes(conversation_id,created_at DESC);
+
+CREATE TABLE IF NOT EXISTS message_feedback (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id uuid NOT NULL REFERENCES workspaces(id),
+  bot_id uuid NOT NULL REFERENCES bots(id),
+  conversation_id uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  message_id uuid NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  visitor_id uuid NOT NULL,
+  score smallint NOT NULL CHECK (score IN (-1,1)),
+  comment text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(message_id,visitor_id)
+);
+CREATE INDEX IF NOT EXISTS message_feedback_bot_idx ON message_feedback(bot_id,created_at DESC);
+
+-- Staff accounts can be disabled without deleting their audit history.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;

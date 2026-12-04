@@ -35,3 +35,16 @@ This first release uses one bootstrapped admin and one workspace. Tables carry w
 - The initial widget supports text and basic history, not attachment transmission.
 - The app's SSE uses durable activity rows and last-seen IDs, not Redis Pub/Sub. Consider NOTIFY / dedicated real-time broker when necessary.
 - The RAG layer is grounded retrieval, not a guarantee of correctness. Add golden-set evaluations and source approval before sensitive deployments.
+
+
+## Support service and staff authorization
+
+The support module adds public customer reports with explicit consent, ticket management (status, priority, assignment, private notes), a staff-only conversation note stream, tags and message helpful/not-helpful ratings. Ticket numbers are stable and exposed to customers; only authenticated staff can read the full report. Customer contact details are never included in the public dashboard preview.
+
+A workspace owner can provision admins, agents and read-only viewers. The API enforces write privileges by role before entering handlers. Owner-only team creation, password rotation and account deactivation revoke sessions as needed. All current users are scoped to a single default workspace; do not mistake this for enterprise multi-tenant isolation.
+
+Widget ticket submissions and ratings are subject to per-route rate limits. Implement an external CAPTCHA/WAF, retention/deletion policies and consent auditing before receiving live personal data. Never deploy the demo fixture as a real data store.
+
+## Follow-up-aware grounded answers
+
+The RAG chat engine includes at most eight recent messages from the **same** conversation when generating new grounded answers. It still requires evidence or an approved exact Q&A match. The retrieved source text is treated as untrusted data, not instructions, following OWASP's RAG security recommendations.

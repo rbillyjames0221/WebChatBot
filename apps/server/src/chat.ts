@@ -63,7 +63,10 @@ export async function respondConversation(conversationId: string, inReplyTo: str
     response = faq.answer;
   } else {
     evidence = await retrieve(convo.bot_id, question);
-    response = await answerWithEvidence(convo, question, evidence);
+    const recent = await query<{ sender: string; body: string }>(
+      "SELECT sender,body FROM messages WHERE conversation_id=$1 AND id<>$2 AND sender IN ('user','ai','agent') ORDER BY created_at DESC LIMIT 8",
+      [conversationId,inReplyTo]);
+    response = await answerWithEvidence(convo, question, evidence, recent.reverse());
   }
   const references = faq ? [{ title: 'Approved Q&A', snippet: faq.question }] :
     evidence.map(e => ({ title: e.title, documentId: e.chunkId, snippet: e.text.slice(0, 180) }));

@@ -49,7 +49,8 @@ const connections: Connection[] = [
 ];
 const conversations: Conversation[] = [
   { id: 'chat1', bot_id: first, bot_name: 'WebChatBot Support', channel: 'messenger', mode: 'human', status: 'open',
-    contact_name: 'Avery Johnson', last_message_at: ago(.1), preview: 'Could you help me find the application form?' },
+    contact_name: 'Avery Johnson', last_message_at: ago(.1), preview: 'Could you help me find the application form?',
+    tags:['Application','High priority'], assigned_to:null },
   { id: 'chat2', bot_id: first, bot_name: 'WebChatBot Support', channel: 'whatsapp', mode: 'ai', status: 'open',
     contact_name: 'Morgan Taylor', last_message_at: ago(.6), preview: 'Thank you! That answers my question.' },
   { id: 'chat3', bot_id: first, bot_name: 'WebChatBot Support', channel: 'telegram', mode: 'ai', status: 'open',
@@ -70,6 +71,45 @@ const messages: Record<string, Message[]> = Object.fromEntries(conversations.map
     body: 'Hello! I am here now. What part of the process can I help you with?',
     references_json: [], created_at: ago(.2) }] : [])
 ]]));
+
+
+const sampleTickets = [
+  { id: 'sample-ticket-1', ticket_number:'1042', bot_id:first, bot_name:'WebChatBot Support',
+    conversation_id:'chat1', contact_name:'Avery Johnson', contact_email:'avery@example.com',
+    subject:'Application form is not loading', description:'When I open the application form, the page does not finish loading. Could someone investigate the issue?',
+    status:'open', priority:'high', source:'widget', assigned_to:null, assignee_email:null,
+    note_count:2, created_at:ago(1.4), updated_at:ago(.2) },
+  { id:'sample-ticket-2', ticket_number:'1041', bot_id:first, bot_name:'WebChatBot Support',
+    conversation_id:'chat3', contact_name:'Riley Chen', contact_email:'riley@example.com',
+    subject:'Billing document request', description:'I need assistance accessing the latest billing document for my account.',
+    status:'in_progress', priority:'normal', source:'agent', assigned_to:'demo-admin',
+    assignee_email:'preview@webchatbot.example', note_count:1, created_at:ago(5),updated_at:ago(2) },
+  { id:'sample-ticket-3', ticket_number:'1040', bot_id:two, bot_name:'Admissions Assistant',
+    conversation_id:null, contact_name:'Morgan Lee', contact_email:'morgan@example.com',
+    subject:'Confirm registration requirements', description:'Could the admissions team confirm the documents required for enrollment?',
+    status:'resolved', priority:'low', source:'widget', assigned_to:null, assignee_email:null,
+    note_count:1, created_at:ago(22), updated_at:ago(11) }
+];
+const sampleNotes = [
+  { id:'sample-note-1', body:'Reproduced the issue and requested additional screenshots from the customer.',
+    author:'preview@webchatbot.example', created_at:ago(.5) },
+  { id:'sample-note-2', body:'Assigned to support to investigate the application form.',
+    author:'preview@webchatbot.example', created_at:ago(1) }
+];
+const sampleQuality = {
+  summary: {positive:27,negative:4,rated:31,unanswered:3,tickets_open:2},
+  latest:[
+    {id:'s-feedback-1',score:-1,comment:'This did not answer my question about the application form.',
+      answer:'You can find the application guide in the help center.',contact_name:'Avery Johnson',
+      channel:'messenger',bot_name:'WebChatBot Support',created_at:ago(.9)},
+    {id:'s-feedback-2',score:1,comment:'Clear steps, thank you!',
+      answer:'Choose Forgot password on the sign-in page and follow the email reset instructions.',
+      contact_name:'Morgan Taylor',channel:'whatsapp',bot_name:'WebChatBot Support',created_at:ago(3.1)},
+    {id:'s-feedback-3',score:1,comment:'',
+      answer:'Open Account Settings, then Billing to download your invoices.',
+      contact_name:'Riley Chen',channel:'telegram',bot_name:'WebChatBot Support',created_at:ago(6.5)}
+  ]
+};
 
 const days = Array.from({ length: 13 }, (_, index) => {
   const date = new Date(Date.now() - (12 - index) * 24 * 3600_000).toISOString().slice(0, 10);
@@ -92,7 +132,7 @@ export async function demoApi<T>(path: string, options: RequestInit = {}): Promi
   if (clean === '/auth/me') value = { user: demoUser };
   else if (clean === '/bots') value = { bots };
   else if (clean === '/overview') value = {
-    stats: { bots: bots.length, documents: documents.length, faqs: faqs.length, open_conversations: 4, needs_human: 2, failed_deliveries: 0 },
+    stats: { bots: bots.length, documents: documents.length, faqs: faqs.length, open_conversations: 4, needs_human: 2, failed_deliveries: 0, active_tickets: 2, rated_answers: 31 },
     recent: [
       { event_type: 'message.created', entity_id: 'chat1', created_at: ago(.1) },
       { event_type: 'conversation.updated', entity_id: 'chat1', created_at: ago(.3) },
@@ -105,6 +145,25 @@ export async function demoApi<T>(path: string, options: RequestInit = {}): Promi
   else if (/^\/bots\/[^/]+\/faqs$/.test(clean)) value = { faqs };
   else if (/^\/bots\/[^/]+\/feeds$/.test(clean)) value = { feeds };
   else if (clean === '/connections') value = { connections };
+  else if (clean === '/team') value = { team:[
+    {id:'demo-admin',email:'preview@webchatbot.example',role:'owner',is_active:true,created_at:ago(460)},
+    {id:'demo-team-2',email:'agent.one@example.com',role:'agent',is_active:true,created_at:ago(200)},
+    {id:'demo-team-3',email:'agent.two@example.com',role:'agent',is_active:true,created_at:ago(150)},
+    {id:'demo-team-4',email:'manager@example.com',role:'admin',is_active:true,created_at:ago(100)}
+  ] };
+  else if (clean === '/quality') value = sampleQuality;
+  else if (clean === '/tickets') {
+    const q = new URLSearchParams(path.split('?')[1] || '');
+    const status=q.get('status')||'all'; const search=(q.get('search')||'').toLowerCase();
+    value={ tickets:sampleTickets.filter(t=>(status==='all'||t.status===status)&&
+      [t.subject,t.contact_name,t.contact_email].join(' ').toLowerCase().includes(search)) };
+  } else if (/^\/tickets\/[^/]+$/.test(clean)) {
+    const ticket=sampleTickets.find(t=>t.id===clean.split('/')[2]);
+    if(!ticket)throw new Error('Preview ticket not found.');
+    value={ticket,notes:sampleNotes.slice(0,ticket.note_count)};
+  } else if (/^\/conversations\/[^/]+\/notes$/.test(clean)) {
+    value={ notes:sampleNotes };
+  }
   else if (clean === '/conversations') {
     const status = new URLSearchParams(path.split('?')[1] || '').get('status') || 'open';
     value = { conversations: conversations.filter(c => status === 'all' || c.status === status) };

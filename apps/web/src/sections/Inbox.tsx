@@ -1,28 +1,37 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowUp, Bot, Check, Headset, Inbox, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Bot, Headset, Inbox, NotebookPen, Search, Tag, UserRound, X } from 'lucide-react';
 import { api, prettyDate } from '../api';
 import type { Conversation, Message, ViewProps } from '../types';
 import { Button, Empty, ErrorBox, State } from '../ui';
 import { useData } from '../useData';
 
 export function InboxView({ notify, revision, navigate }: ViewProps) {
-  const [filter, setFilter] = useState<'open'|'closed'|'all'>('open');
+  const [filter, setFilter] = useState<'open'|'closed'|'all'>(() => sessionStorage.getItem('wcb-open-conversation') ? 'all' : 'open');
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(() => sessionStorage.getItem('wcb-open-conversation') || '');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [tagDraft, setTagDraft] = useState('');
+  const [noteDraft, setNoteDraft] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
+  useEffect(() => { sessionStorage.removeItem('wcb-open-conversation'); }, []);
   const end = useRef<HTMLDivElement>(null);
   const { data, error, loading, reload } = useData<{ conversations: Conversation[] }>(
     '/conversations?status=' + filter, revision);
   const thread = data?.conversations.find(c => c.id === selected) || null;
   const { data: messages, reload: reloadMessages, error: messageError } = useData<{ messages: Message[] }>(
     selected ? '/conversations/' + selected + '/messages' : null, revision);
+  const { data: notes, reload: reloadNotes, error: notesError } = useData<{
+    notes: Array<{ id:string; body:string; author:string; created_at:string }>
+  }>(selected ? '/conversations/' + selected + '/notes' : null, revision);
+  const { data: team } = useData<{ team: Array<{ id:string; email:string }> }>('/team');
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end', behavior: 'instant' });
   }, [messages?.messages.length, selected]);
   const choose = (id: string) => {
-    setSelected(id); setDraft('');
+    setSelected(id); setDraft(''); setShowDetails(false);
   };
   const update = async (values: Partial<Pick<Conversation, 'mode'|'status'>>) => {
     if (!selected) return;
@@ -30,6 +39,29 @@ export function InboxView({ notify, revision, navigate }: ViewProps) {
       await api('/conversations/' + selected, { method: 'PATCH', body: values });
       reload(); reloadMessages(); notify('Conversation updated.');
     } catch (e) { notify(e instanceof Error ? e.message : 'Unable to update conversation.'); }
+  };
+  const updateLabels = async(values: { tags?: string[]; assignedTo?: string|null }) => {
+    if(!selected)return;
+    try {
+      await api('/conversations/'+selected+'/labels',{method:'PATCH',body:values});
+      reload();notify('Conversation details updated.');
+    } catch(e) {notify(e instanceof Error ? e.message : 'Unable to save details.');}
+  };
+  const addTag = (event:FormEvent) => {
+    event.preventDefault();if(!thread)return;
+    const value=tagDraft.trim();
+    if(!value || !/^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,28}$/.test(value)) {notify('Tags must be 1–29 letters, numbers, spaces, underscores or hyphens.');return;}
+    void updateLabels({tags:Array.from(new Set([...(thread.tags||[]),value]))});
+    setTagDraft('');
+  };
+  const postNote = async(event:FormEvent) => {
+    event.preventDefault();if(!selected||!noteDraft.trim())return;
+    setSavingNote(true);
+    try {
+      await api('/conversations/'+selected+'/notes',{method:'POST',body:{body:noteDraft}});
+      setNoteDraft('');reloadNotes();notify('Private note saved.');
+    } catch(e) {notify(e instanceof Error ? e.message : 'Could not add note.');}
+    finally {setSavingNote(false);}
   };
   const send = async (event: FormEvent) => {
     event.preventDefault();
@@ -43,7 +75,7 @@ export function InboxView({ notify, revision, navigate }: ViewProps) {
     finally { setSending(false); }
   };
   const rows = (data?.conversations || []).filter(c =>
-    [c.contact_name, c.bot_name, c.preview || '', c.channel].join(' ').toLowerCase().includes(search.toLowerCase()));
+    [c.contact_name, c.bot_name, c.preview || '', c.channel, ...(c.tags||[])].join(' ').toLowerCase().includes(search.toLowerCase()));
   const icon = (channel: string) => {
     if (channel === 'web') return 'WEB';
     if (channel === 'messenger') return 'FB';
@@ -82,6 +114,7 @@ export function InboxView({ notify, revision, navigate }: ViewProps) {
             {thread && <Button tone="quiet" onClick={() => update({ mode: thread.mode === 'ai' ? 'human' : 'ai' })}>
               {thread.mode === 'ai' ? <><Headset size={16} /> Take over</> : <><Bot size={16} /> Return to AI</>}
             </Button>}
+            {thread && <Button tone="quiet" onClick={() => setShowDetails(v=>!v)}><UserRound size={16} /> Details</Button>}
           </div>
         </div>
         <div className="messages-scroll">
@@ -110,12 +143,46 @@ export function InboxView({ notify, revision, navigate }: ViewProps) {
       </> : <div className="unselected-thread"><div className="unselected-symbol"><Inbox size={35} /></div>
         <h3>Choose a conversation</h3><p>Review the context, reply as a person, or let your assistant handle the next message.</p></div>}
     </section>
-    <aside className="inbox-context-pane" aria-label="Conversation details">
+    {showDetails && <button type="button" className="context-overlay" aria-label="Close conversation details" onClick={()=>setShowDetails(false)}/>}
+    <aside className={'inbox-context-pane ' + (showDetails ? 'context-open' : '')} aria-label="Conversation details">
       {thread ? <>
-        <div className="context-title">Conversation details</div>
+        <div className="context-title">Conversation details<button type="button" className="icon-button context-close" aria-label="Close details" onClick={()=>setShowDetails(false)}><X size={18}/></button></div>
         <div className="context-person"><span className="contact-avatar large">{thread.contact_name.charAt(0).toUpperCase()}</span><h3>{thread.contact_name}</h3><p>{thread.channel} visitor</p></div>
         <dl className="detail-list"><div><dt>Channel</dt><dd>{thread.channel}</dd></div><div><dt>Assistant</dt><dd>{thread.bot_name}</dd></div><div><dt>Ownership</dt><dd>{thread.mode === 'human' ? 'Human agent' : 'AI assistant'}</dd></div><div><dt>Last activity</dt><dd>{prettyDate(thread.last_message_at)}</dd></div><div><dt>Status</dt><dd><State value={thread.status} /></dd></div></dl>
-        {thread.status === 'open' && <Button tone="secondary" className="close-thread" onClick={() => update({ status: 'closed' })}><X size={16} /> Close conversation</Button>}
+        <div className="context-section">
+          <label className="context-label" htmlFor="conversation-assignee"><UserRound size={15}/> Assigned teammate</label>
+          <select id="conversation-assignee" value={thread.assigned_to || ''} onChange={e=>void updateLabels({assignedTo:e.target.value||null})}>
+            <option value="">Unassigned</option>
+            {team?.team.map(member=><option key={member.id} value={member.id}>{member.email}</option>)}
+          </select>
+        </div>
+        <div className="context-section">
+          <div className="context-label"><Tag size={15}/> Tags</div>
+          <div className="conversation-tags">{(thread.tags||[]).map(tag=><span className="conversation-tag" key={tag}>
+            {tag}<button type="button" aria-label={'Remove tag '+tag} onClick={()=>void updateLabels({tags:(thread.tags||[]).filter(t=>t!==tag)})}><X size={13}/></button>
+          </span>)}
+          {!thread.tags?.length && <small>No tags</small>}</div>
+          <form className="tag-compose" onSubmit={addTag}><label className="sr-only" htmlFor="conversation-tag-input">Add conversation tag</label>
+            <input id="conversation-tag-input" value={tagDraft} maxLength={29} placeholder="Add tag" onChange={e=>setTagDraft(e.target.value)}/>
+            <Button type="submit" disabled={!tagDraft.trim()}>Add</Button>
+          </form>
+        </div>
+        <div className="context-section">
+          <div className="context-label"><NotebookPen size={15}/> Private notes</div>
+          <ErrorBox message={notesError}/>
+          {notes?.notes.length ? <div className="context-notes">{notes.notes.map(n=><article key={n.id}>
+            <small>{n.author} · {prettyDate(n.created_at)}</small><p>{n.body}</p>
+          </article>)}</div>:<p className="helper-text">Notes are visible to staff only, not customers.</p>}
+          <form className="context-note-form" onSubmit={postNote}>
+            <label className="sr-only" htmlFor="conversation-internal-note">Private note</label>
+            <textarea id="conversation-internal-note" rows={3} placeholder="Write an internal note…" value={noteDraft} maxLength={4000} onChange={e=>setNoteDraft(e.target.value)}/>
+            <Button type="submit" tone="primary" busy={savingNote} disabled={!noteDraft.trim()}>Add private note</Button>
+          </form>
+        </div>
+        <div className="context-actions">
+          <Button onClick={()=>navigate('tickets')}>View support tickets</Button>
+          {thread.status === 'open' && <Button tone="secondary" onClick={() => void update({ status: 'closed' })}><X size={16} /> Close conversation</Button>}
+        </div>
       </> : <div className="context-placeholder"><p>Conversation details will appear here.</p></div>}
     </aside>
   </div>;

@@ -5,7 +5,7 @@ import {
   Activity, ArrowUpRight, BookOpen, Bot, Boxes, ChartNoAxesCombined, ChevronDown,
   CircleHelp, Code2, Command, Database, Headset, House, Inbox, LifeBuoy,
   LogOut, Menu, MessageSquareText, Moon, Play, PlugZap, Settings2, Shield,
-  Sun, Workflow, X
+  Sun, Workflow, TicketCheck, ThumbsUp, UsersRound, X
 } from 'lucide-react';
 import { api } from './api';
 import type { Bot as BotType, User, ViewProps } from './types';
@@ -13,13 +13,17 @@ import { Button, ErrorBox, Busy } from './ui';
 import { Overview } from './sections/Overview';
 import { Assistants, Knowledge, FeedManager, Questions } from './sections/Studio';
 import { InboxView } from './sections/Inbox';
+import { Tickets } from './sections/Tickets';
+import { Quality } from './sections/Quality';
+import { Team } from './sections/Team';
 import { Channels, WidgetBuilder } from './sections/Channels';
 import { Playground, Analytics, ActivityView, Settings } from './sections/Insights';
 
 const groups = [
   { heading: 'WORKSPACE', pages: [
     { key: 'overview', label: 'Overview', icon: House },
-    { key: 'inbox', label: 'Inbox', icon: Inbox }
+    { key: 'inbox', label: 'Inbox', icon: Inbox },
+    { key: 'tickets', label: 'Support tickets', icon: TicketCheck }
   ] },
   { heading: 'AI STUDIO', pages: [
     { key: 'assistants', label: 'Assistants', icon: Bot },
@@ -34,6 +38,8 @@ const groups = [
   ] },
   { heading: 'OPERATIONS', pages: [
     { key: 'analytics', label: 'Analytics', icon: ChartNoAxesCombined },
+    { key: 'quality', label: 'Response quality', icon: ThumbsUp },
+    { key: 'team', label: 'Team access', icon: UsersRound },
     { key: 'activity', label: 'Activity & jobs', icon: Activity },
     { key: 'settings', label: 'Settings', icon: Settings2 }
   ] }
@@ -170,6 +176,9 @@ function Dashboard({ user, signOut }: { user: User; signOut: () => void }) {
     switch (page) {
       case 'overview': return <Overview {...ctx} />;
       case 'inbox': return <InboxView {...ctx} />;
+      case 'tickets': return <Tickets {...ctx} />;
+      case 'quality': return <Quality {...ctx} />;
+      case 'team': return <Team {...ctx} />;
       case 'assistants': return <Assistants {...ctx} selectBot={setBotId} />;
       case 'knowledge': return <Knowledge {...ctx} />;
       case 'feeds': return <FeedManager {...ctx} />;
@@ -199,7 +208,7 @@ function Dashboard({ user, signOut }: { user: User; signOut: () => void }) {
           </button>;
         })}
       </div>)}</nav>
-      <div className="sidebar-bottom"><div className="support-line"><LifeBuoy size={16} /> Help &amp; setup docs</div>
+      <div className="sidebar-bottom"><a className="support-line" href="https://github.com/rbillyjames0221/WebChatBot/blob/main/README.md" target="_blank" rel="noopener noreferrer"><LifeBuoy size={16} /> Help &amp; setup docs</a>
         <div className="profile"><span>{user.email.charAt(0).toUpperCase()}</span><div><strong>{user.email}</strong><small>{user.role}</small></div>
           <button type="button" className="icon-button" onClick={signOut} title="Sign out" aria-label="Sign out"><LogOut size={18} /></button>
         </div>
@@ -229,7 +238,7 @@ function Dashboard({ user, signOut }: { user: User; signOut: () => void }) {
     </main>
     <nav className="mobile-bottom-nav" aria-label="Quick navigation">
       {[
-        ['overview','Overview',House],['inbox','Inbox',Inbox],['assistants','Bots',Bot]
+        ['overview','Overview',House],['inbox','Inbox',Inbox],['tickets','Tickets',TicketCheck],['assistants','Bots',Bot]
       ].map(([key,label,Icon]) => {
         const Svg = Icon as typeof House;
         return <button key={key as string} type="button" className={page === key ? 'active' : ''} onClick={() => navigate(key as string)}>
