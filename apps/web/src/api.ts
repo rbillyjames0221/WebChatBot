@@ -1,5 +1,5 @@
 
-export async function api<T>(path: string, options: RequestInit & { body?: BodyInit | object | null } = {}): Promise<T> {
+export async function api<T>(path: string, options: Omit<RequestInit, 'body'> & { body?: BodyInit | object | null } = {}): Promise<T> {
   const headers = new Headers(options.headers);
   let body = options.body;
   if (body && typeof body === 'object' && !(body instanceof FormData) &&
