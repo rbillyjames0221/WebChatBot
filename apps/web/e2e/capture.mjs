@@ -82,6 +82,7 @@ try {
   await mobilePage.locator('.message-bubble').first().waitFor();
   await mobilePage.screenshot({ path: directory + '/14-mobile-conversation.png', fullPage: true, animations: 'disabled' });
   await mobilePage.goto(host + '/app#widget', { waitUntil: 'domcontentloaded' });
+  await mobilePage.reload({ waitUntil: 'domcontentloaded' });
   await mobilePage.locator('.widget-preview-panel').waitFor();
   await mobilePage.waitForTimeout(1000);
   await mobilePage.screenshot({ path: directory + '/15-mobile-widget.png', fullPage: true, animations: 'disabled' });
