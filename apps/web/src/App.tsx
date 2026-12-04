@@ -5,7 +5,7 @@ import {
   Activity, ArrowUpRight, BookOpen, Bot, Boxes, ChartNoAxesCombined, ChevronDown,
   CircleHelp, Code2, Command, Database, Headset, House, Inbox, LifeBuoy,
   LogOut, Menu, MessageSquareText, Moon, Play, PlugZap, Settings2, Shield,
-  Sun, Workflow, TicketCheck, ThumbsUp, X
+  Sun, Workflow, TicketCheck, ThumbsUp, UsersRound, X
 } from 'lucide-react';
 import { api } from './api';
 import type { Bot as BotType, User, ViewProps } from './types';
@@ -15,6 +15,7 @@ import { Assistants, Knowledge, FeedManager, Questions } from './sections/Studio
 import { InboxView } from './sections/Inbox';
 import { Tickets } from './sections/Tickets';
 import { Quality } from './sections/Quality';
+import { Team } from './sections/Team';
 import { Channels, WidgetBuilder } from './sections/Channels';
 import { Playground, Analytics, ActivityView, Settings } from './sections/Insights';
 
@@ -38,6 +39,7 @@ const groups = [
   { heading: 'OPERATIONS', pages: [
     { key: 'analytics', label: 'Analytics', icon: ChartNoAxesCombined },
     { key: 'quality', label: 'Response quality', icon: ThumbsUp },
+    { key: 'team', label: 'Team access', icon: UsersRound },
     { key: 'activity', label: 'Activity & jobs', icon: Activity },
     { key: 'settings', label: 'Settings', icon: Settings2 }
   ] }
@@ -176,6 +178,7 @@ function Dashboard({ user, signOut }: { user: User; signOut: () => void }) {
       case 'inbox': return <InboxView {...ctx} />;
       case 'tickets': return <Tickets {...ctx} />;
       case 'quality': return <Quality {...ctx} />;
+      case 'team': return <Team {...ctx} />;
       case 'assistants': return <Assistants {...ctx} selectBot={setBotId} />;
       case 'knowledge': return <Knowledge {...ctx} />;
       case 'feeds': return <FeedManager {...ctx} />;

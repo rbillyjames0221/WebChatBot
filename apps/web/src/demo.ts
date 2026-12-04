@@ -145,7 +145,12 @@ export async function demoApi<T>(path: string, options: RequestInit = {}): Promi
   else if (/^\/bots\/[^/]+\/faqs$/.test(clean)) value = { faqs };
   else if (/^\/bots\/[^/]+\/feeds$/.test(clean)) value = { feeds };
   else if (clean === '/connections') value = { connections };
-  else if (clean === '/team') value = { team:[{id:'demo-admin',email:'preview@webchatbot.example',role:'preview'}] };
+  else if (clean === '/team') value = { team:[
+    {id:'demo-admin',email:'preview@webchatbot.example',role:'owner',is_active:true,created_at:ago(460)},
+    {id:'demo-team-2',email:'agent.one@example.com',role:'agent',is_active:true,created_at:ago(200)},
+    {id:'demo-team-3',email:'agent.two@example.com',role:'agent',is_active:true,created_at:ago(150)},
+    {id:'demo-team-4',email:'manager@example.com',role:'admin',is_active:true,created_at:ago(100)}
+  ] };
   else if (clean === '/quality') value = sampleQuality;
   else if (clean === '/tickets') {
     const q = new URLSearchParams(path.split('?')[1] || '');
