@@ -55,6 +55,20 @@ async function smoke() {
     });
     assert.equal(document.statusCode, 200, document.body);
     assert.ok(document.json().document.chunkCount > 0);
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: '/api/documents/' + document.json().document.id,
+      headers: authHeaders
+    });
+    assert.equal(removed.statusCode, 200, removed.body);
+    const remaining = await app.inject({
+      method: 'GET',
+      url: '/api/bots/' + STARTER_BOT_ID + '/documents',
+      headers: authHeaders
+    });
+    assert.equal(remaining.statusCode, 200);
+    assert.ok(!remaining.json().documents.some((entry: { id: string }) =>
+      entry.id === document.json().document.id), 'Deleted knowledge must not remain available');
 
     const visitorId = randomUUID();
     const webMessage = await app.inject({

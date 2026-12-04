@@ -4,8 +4,8 @@
 
 - **Web**: React + TypeScript + Vite marketing site, operations dashboard, chat playground, embeddable iframe widget.
 - **API**: Fastify, secure admin sessions, workspace-scoped CRUD, conversations, Q&A, ingestion, RAG, webhooks, SSE activity.
-- **Worker**: durable PostgreSQL job leases for AI responses, source crawling, indexing and channel delivery. Run separately from the API.
-- **Storage**: PostgreSQL is authoritative for all conversations, documents and jobs. Qdrant contains derived embeddings only; lexical full-text search continues when embeddings are unavailable.
+- **Worker**: durable PostgreSQL job leases for AI responses, source crawling, indexing, derived-vector deletion and channel delivery. Run separately from the API. Feed synchronization records its last attempt to avoid endless fresh jobs when a host is unavailable.
+- **Storage**: PostgreSQL is authoritative for all conversations, documents and jobs. Qdrant contains derived embeddings only; lexical full-text search continues when embeddings are unavailable. Deletion removes primary documents transactionally and enqueues derived-vector cleanup; retrieval revalidates against live PostgreSQL chunks.
 - **AI**: Ollama or OpenAI-compatible chat; Ollama embeddings + Qdrant optional. No model means quoted, cited evidence only, not simulated AI answers.
 
 ## Durable inbound/outbound flow

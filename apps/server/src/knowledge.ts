@@ -212,9 +212,16 @@ export async function deleteVectorPoints(chunkIds: string[]) {
   if (!chunkIds.length) return;
   if (!config.qdrantUrl) throw new Error('Qdrant must be configured before deleting stored vectors.');
   for (let pos = 0; pos < chunkIds.length; pos += 96) {
-    await qdrant('/collections/' + collection + '/points/delete?wait=true', 'POST', {
-      points: chunkIds.slice(pos, pos + 96)
-    });
+    try {
+      await qdrant('/collections/' + collection + '/points/delete?wait=true', 'POST', {
+        points: chunkIds.slice(pos, pos + 96)
+      });
+    } catch (error) {
+      // The collection may not exist on a first install with no embeddings.
+      // In that case, there are no vector points to remove.
+      if (error instanceof Error && error.message.includes('HTTP 404')) return;
+      throw error;
+    }
   }
 }
 
