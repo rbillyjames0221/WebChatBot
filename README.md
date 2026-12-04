@@ -11,11 +11,11 @@
 | Frontend | React 19, TypeScript, Vite 6, plain responsive CSS, Lucide |
 | API | Node.js 22+, TypeScript, Fastify 5 |
 | Durable data | PostgreSQL 17 |
-| Semantic search | Qdrant + Ollama \`nomic-embed-text\`, optional |
+| Semantic search | Qdrant + Ollama `nomic-embed-text`, optional |
 | Grounded generation | Ollama or a configured OpenAI-compatible chat API |
 | Background work | PostgreSQL leased jobs and outbound queue |
 | Chat integration | Website widget; Meta Messenger and WhatsApp webhooks; Telegram Bot API |
-| Design quality | \`unslop-anything\` detector + hand-maintained design chart |
+| Design quality | `unslop-anything` detector + hand-maintained design chart |
 
 ### Working modules
 
@@ -27,7 +27,7 @@
 - **Widget:** a one-tag iframe loader, visitor session history, suggestions, source details, mobile fullscreen chat and configurable greeting/accent.
 - **Channel gateway:** authenticated Meta HMAC and Telegram secret webhooks, inbound deduplication, asynchronous responses, durable outbound delivery and basic channel-window policy.
 - **Operations:** provider configuration status, jobs/audit log, 14-day message counts, channel and delivery summaries.
-- **CI:** type checks, unit tests, build and source-level \`unslop-anything\` quality check.
+- **CI:** type checks, unit tests, build and source-level `unslop-anything` quality check.
 
 ## Local quick start
 
@@ -35,54 +35,54 @@
 
 1. Clone and configure:
 
-   \`\`\`bash
+   ```bash
    git clone https://github.com/rbillyjames0221/WebChatBot.git
    cd WebChatBot
    cp .env.example .env
-   \`\`\`
+   ```
 
-   Set \`BOOTSTRAP_ADMIN_EMAIL\` and a **unique password of at least 12 characters** in \`.env\`. Generate an encryption key and put it in \`APP_ENCRYPTION_KEY\`:
+   Set `BOOTSTRAP_ADMIN_EMAIL` and a **unique password of at least 12 characters** in `.env`. Generate an encryption key and put it in `APP_ENCRYPTION_KEY`:
 
-   \`\`\`bash
+   ```bash
    openssl rand -base64 32
-   \`\`\`
+   ```
 
 2. Launch databases:
 
-   \`\`\`bash
+   ```bash
    docker compose up -d
-   \`\`\`
+   ```
 
    PostgreSQL listens on localhost:5434, and Qdrant on localhost:6333, for development only. Do not publish these ports directly on a production network.
 
 3. Install dependencies, migrate schema, and run **both** API and worker:
 
-   \`\`\`bash
+   ```bash
    npm install
    npm run migrate
    npm run dev
-   \`\`\`
+   ```
 
    In a second terminal:
 
-   \`\`\`bash
+   ```bash
    npm run worker
-   \`\`\`
+   ```
 
-4. Open \`http://localhost:5173/\` for the public website and \`http://localhost:5173/app\` to sign in using your bootstrap admin credentials.
+4. Open `http://localhost:5173/` for the public website and `http://localhost:5173/app` to sign in using your bootstrap admin credentials.
 
-The API listens on \`http://localhost:4001\`. \`GET /api/health\` is a simple process liveness check; it does not prove database, model or provider readiness.
+The API listens on `http://localhost:4001`. `GET /api/health` is a simple process liveness check; it does not prove database, model or provider readiness.
 
 ### Configure local RAG
 
-To use Ollama, ensure it is listening on \`http://localhost:11434\` and download the configured models:
+To use Ollama, ensure it is listening on `http://localhost:11434` and download the configured models:
 
-\`\`\`bash
+```bash
 ollama pull qwen2.5:7b
 ollama pull nomic-embed-text
-\`\`\`
+```
 
-The example \`.env\` selects these by default. Set \`OLLAMA_CHAT_MODEL\` and \`OLLAMA_EMBED_MODEL\` to names already available in your Ollama installation. Existing document chunks remain text-searchable if embeddings fail. For a hosted/OpenAI-compatible chat API, configure \`OPENAI_COMPAT_BASE_URL\`, \`OPENAI_COMPAT_API_KEY\`, and \`OPENAI_COMPAT_MODEL\`; they override Ollama chat generation.
+The example `.env` selects these by default. Set `OLLAMA_CHAT_MODEL` and `OLLAMA_EMBED_MODEL` to names already available in your Ollama installation. Existing document chunks remain text-searchable if embeddings fail. For a hosted/OpenAI-compatible chat API, configure `OPENAI_COMPAT_BASE_URL`, `OPENAI_COMPAT_API_KEY`, and `OPENAI_COMPAT_MODEL`; they override Ollama chat generation.
 
 Without a working LLM, the assistant returns a **cited knowledge excerpt** instead of pretending generation worked. With no matching knowledge, it should decline rather than invent an answer.
 
@@ -96,7 +96,7 @@ Without a working LLM, the assistant returns a **cited knowledge excerpt** inste
 6. Copy the embed script from the widget builder into the site where you want to publish it.
 7. Visit **Inbox** to see the conversation and take over as a human if needed.
 
-To publish the widget, use a public HTTPS hostname that serves \`widget.js\`, \`widget.html\` and the \`/api\` endpoints. If you use \`allowed_origins\`, list the exact website origins including scheme, e.g. \`https://support.example.com\`.
+To publish the widget, use a public HTTPS hostname that serves `widget.js`, `widget.html` and the `/api` endpoints. If you use `allowed_origins`, list the exact website origins including scheme, e.g. `https://support.example.com`.
 
 ## Messaging channels
 
@@ -106,21 +106,21 @@ Every external channel uses a single existing assistant, but has its own encrypt
 
 - Create a Telegram bot using BotFather; keep its token secure.
 - Add a Telegram connection under **Integrations** with that token and its bot identifier.
-- Expose the API via public HTTPS, configure \`PUBLIC_BASE_URL\`, then click **Register webhook**. This calls the Telegram \`setWebhook\` endpoint with a per-connection secret.
+- Expose the API via public HTTPS, configure `PUBLIC_BASE_URL`, then click **Register webhook**. This calls the Telegram `setWebhook` endpoint with a per-connection secret.
 - Verify inbound and outbound delivery with a real Telegram account.
 
 ### Facebook Messenger
 
 - Create a Meta developer app, connect your Facebook Page, obtain the required permissions and a Page access token.
-- Configure \`META_APP_SECRET\` and \`META_VERIFY_TOKEN\` on the API.
-- In the Meta app, configure the webhook \`https://YOUR_HOST/webhooks/meta\`, its verify token, appropriate subscribed events, and the Page subscription.
+- Configure `META_APP_SECRET` and `META_VERIFY_TOKEN` on the API.
+- In the Meta app, configure the webhook `https://YOUR_HOST/webhooks/meta`, its verify token, appropriate subscribed events, and the Page subscription.
 - Add a **Messenger** connection with the **Page ID** and **Page access token**.
 - Page review, business verification and permissions are controlled by Meta; this project cannot provision them automatically.
 
 ### WhatsApp Cloud API
 
 - Set up a WhatsApp Business Platform account, obtain the **Phone Number ID** and Cloud API access token.
-- Configure Meta webhooks at \`https://YOUR_HOST/webhooks/meta\` with the same app-secret and verify-token procedure.
+- Configure Meta webhooks at `https://YOUR_HOST/webhooks/meta` with the same app-secret and verify-token procedure.
 - Add a **WhatsApp** connection with the **Phone Number ID** and token; subscribe to the relevant messaging events.
 - This application supports replies inside the customer-service messaging window; outbound templates, broadcasts, marketing, billing and business verification are **not** implemented.
 
@@ -128,17 +128,29 @@ Every external channel uses a single existing assistant, but has its own encrypt
 
 ## Data feeds
 
-Specify public hostnames in \`FEED_ALLOWED_HOSTS\`, comma-separated, for example:
+Specify public hostnames in `FEED_ALLOWED_HOSTS`, comma-separated, for example:
 
-\`\`\`
+```
 FEED_ALLOWED_HOSTS=help.example.com,docs.example.com
-\`\`\`
+```
 
 Only approved HTTPS hostnames on standard port 443 can be added. The worker validates DNS resolution against protected ranges, rejects HTTP redirects, enforces limits, parses text/HTML and reindexes changed pages. No generic website crawler or JavaScript renderer is included in this release.
 
+## Container deployment
+
+The default `docker compose up -d` starts the two development dependencies only.
+
+To build the server image and run the compiled API, web site and worker:
+
+```bash
+docker compose --profile application up -d --build
+```
+
+The API serves the compiled frontend at `http://localhost:4001`. It binds to loopback by default; place an HTTPS reverse proxy in front, then set `APP_ORIGIN` and `PUBLIC_BASE_URL` to the exact public HTTPS origin. Set `BOOTSTRAP_ADMIN_EMAIL`, a strong `BOOTSTRAP_ADMIN_PASSWORD`, and `APP_ENCRYPTION_KEY` in `.env` first. The image does not provide TLS termination or provider app approval.
+
 ## Development commands
 
-\`\`\`bash
+```bash
 npm run dev             # Start API and web frontend
 npm run worker          # Start durable job/transport worker separately
 npm run migrate         # Apply idempotent SQL schema / bootstrap admin
@@ -146,16 +158,16 @@ npm run typecheck       # Check frontend + server TypeScript
 npm test                # Node server unit tests
 npm run build           # Compile server and frontend
 npm run unslop          # Static UX-pattern checks via unslop-anything
-\`\`\`
+```
 
-Run the project-installed source-level \`unslop-anything\` workflow from the root:
+Run the project-installed source-level `unslop-anything` workflow from the root:
 
-\`\`\`bash
+```bash
 npx unslop-anything --project
 npx unslop-anything detect --platform web --fail-on noticeable apps/web/src
-\`\`\`
+```
 
-Design preferences for contributors live in [\`.unslop-anything/chart.md\`](.unslop-anything/chart.md). The detector checks source patterns, **not live usability**. Verify responsive screens and interactions manually or with a browser-based E2E test.
+Design preferences for contributors live in [`.unslop-anything/chart.md`](.unslop-anything/chart.md). The detector checks source patterns, **not live usability**. Verify responsive screens and interactions manually or with a browser-based E2E test.
 
 ## Scope and limitations
 

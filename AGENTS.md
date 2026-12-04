@@ -4,12 +4,12 @@ This repo is a working **omnichannel RAG chatbot** implementation, not just a de
 
 ## Existing modules
 
-- \`apps/server\`: Fastify API, auth, PostgreSQL schema, document ingestion, RAG, channel adapters, workers, webhooks.
-- \`apps/web\`: React 19/Vite responsive marketing page, dashboard, inbox, studio, integrations, analytics, embeddable iframe widget.
-- \`docs/ARCHITECTURE.md\`: current dataflow, limits and security considerations.
-- \`.unslop-anything/chart.md\`: exact UI design and behavior principles.
+- `apps/server`: Fastify API, auth, PostgreSQL schema, document ingestion, RAG, channel adapters, workers, webhooks.
+- `apps/web`: React 19/Vite responsive marketing page, dashboard, inbox, studio, integrations, analytics, embeddable iframe widget.
+- `docs/ARCHITECTURE.md`: current dataflow, limits and security considerations.
+- `.unslop-anything/chart.md`: exact UI design and behavior principles.
 
-Read code and docs before changing anything. Preserve behavior and existing data. Never commit \`.env\`, secrets, tokens, credentials or customer message exports.
+Read code and docs before changing anything. Preserve behavior and existing data. Never commit `.env`, secrets, tokens, credentials or customer message exports.
 
 ## Quality requirements
 
@@ -20,13 +20,13 @@ Read code and docs before changing anything. Preserve behavior and existing data
 5. All new network fetches need explicit allowlist, SSRF checks, request caps, timeouts and redirect policy.
 6. Only claim verified status for tests actually executed. Confirm build, typecheck and tests before merging.
 7. Validate on mobile (320px, 390px, 768px), desktop, keyboard focus, empty states and loading/error states.
-8. Use \`npm run unslop\` and review source findings, but don't confuse a clean detector with a tested UI.
+8. Use `npm run unslop` and review source findings, but don't confuse a clean detector with a tested UI.
 9. External provider secrets must be encrypted at rest; never expose them through admin JSON.
-10. Keep \`README.md\`, migration docs and release checklist updated when making changes.
+10. Keep `README.md`, migration docs and release checklist updated when making changes.
 
 ## Local workflow
 
-\`\`\`bash
+```bash
 docker compose up -d
 npm install
 npm run migrate
@@ -36,9 +36,9 @@ npm run build
 npm run unslop
 npm run dev
 npm run worker
-\`\`\`
+```
 
-The bootstrap admin is configured via \`.env\`, generated from \`.env.example\`. Do not hardcode a demo password.
+The bootstrap admin is configured via `.env`, generated from `.env.example`. Do not hardcode a demo password.
 
 ## Priority next tasks
 

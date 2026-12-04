@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/coverage
+**/.vite
+**/*.log
+.git
+.github
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.unslop-anything
+omnichannel_rag_architecture/
