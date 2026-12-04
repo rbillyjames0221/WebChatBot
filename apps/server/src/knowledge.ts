@@ -197,8 +197,8 @@ export async function syncFeed(feedId: string) {
       'SELECT id,content FROM documents WHERE bot_id=$1 AND source_kind=$2 AND source_url=$3 LIMIT 1',
       [feed.bot_id, 'feed', feed.url]);
     if (!existing || existing.content !== content) {
-      if (existing) await query('DELETE FROM documents WHERE id=$1', [existing.id]);
       await addDocument(feed.bot_id, feed.name, content, 'feed', feed.url);
+      if (existing) await query('DELETE FROM documents WHERE id=$1', [existing.id]);
     }
     await query("UPDATE feeds SET status='ready',last_synced_at=now(),last_error=NULL WHERE id=$1", [feedId]);
   } catch (error) {

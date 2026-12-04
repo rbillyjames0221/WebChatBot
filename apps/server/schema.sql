@@ -88,9 +88,10 @@ CREATE TABLE IF NOT EXISTS outbox (
   conversation_id uuid NOT NULL REFERENCES conversations(id), message_id uuid NOT NULL REFERENCES messages(id),
   recipient text NOT NULL, body text NOT NULL, status text NOT NULL DEFAULT 'queued',
   attempts integer NOT NULL DEFAULT 0, next_attempt_at timestamptz NOT NULL DEFAULT now(),
-  provider_message_id text, error text, created_at timestamptz NOT NULL DEFAULT now(),
+  provider_message_id text, error text, leased_until timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(message_id)
 );
+ALTER TABLE outbox ADD COLUMN IF NOT EXISTS leased_until timestamptz;
 CREATE INDEX IF NOT EXISTS outbox_ready_idx ON outbox(status, next_attempt_at);
 CREATE TABLE IF NOT EXISTS activity_events (
   id bigserial PRIMARY KEY, workspace_id uuid NOT NULL REFERENCES workspaces(id),

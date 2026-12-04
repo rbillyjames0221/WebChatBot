@@ -51,6 +51,12 @@ export async function publicRoutes(app: FastifyInstance) {
     if (!bot || bot.status !== 'active') return reply.code(404).send({ error: 'Assistant not available.' });
     return bot;
   });
+  app.get<{ Params: { id: string } }>('/public/bots/:id/questions', async req => {
+    const rows = await query<{ question: string }>(
+      "SELECT f.question FROM faqs f JOIN bots b ON b.id=f.bot_id WHERE b.id=$1 AND b.status='active' AND f.approved=true ORDER BY f.created_at DESC LIMIT 6",
+      [id.parse(req.params.id)]);
+    return { questions: rows.map(r => r.question) };
+  });
   app.post<{ Params: { id: string } }>(
     '/public/bots/:id/message',
     { config: { rateLimit: { max: 18, timeWindow: '1 minute' } } },

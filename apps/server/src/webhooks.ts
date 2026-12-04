@@ -7,6 +7,7 @@ import { safeEqual, unseal, verifyMetaSignature } from './security.js';
 
 export async function webhookRoutes(server: FastifyInstance) {
   // Scope raw JSON parsing to signature-sensitive webhook endpoints only.
+  server.removeContentTypeParser('application/json');
   server.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
 
   server.get('/meta', async (req, reply) => {
