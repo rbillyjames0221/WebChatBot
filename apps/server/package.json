@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "migrate": "tsx src/migrate.ts",
     "test": "node --import tsx --test src/*.test.ts",
+    "smoke": "tsx test/smoke.ts",
     "start": "node dist/main.js",
     "start:worker": "node dist/worker.js"
   },

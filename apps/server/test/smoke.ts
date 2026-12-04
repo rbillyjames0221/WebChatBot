@@ -1,0 +1,120 @@
+
+import assert from 'node:assert/strict';
+import { randomUUID, createHmac } from 'node:crypto';
+import { buildApp } from '../src/app.js';
+import { migrate, pool, query } from '../src/db.js';
+import { config, STARTER_BOT_ID } from '../src/config.js';
+
+async function smoke() {
+  await migrate();
+  const app = await buildApp();
+  try {
+    const health = await app.inject({ method: 'GET', url: '/api/health' });
+    assert.equal(health.statusCode, 200);
+    assert.equal(health.json().ok, true);
+
+    const unauthenticated = await app.inject({ method: 'GET', url: '/api/bots' });
+    assert.equal(unauthenticated.statusCode, 401, 'Admin data must reject anonymous sessions');
+    const forbiddenOrigin = await app.inject({
+      method: 'POST', url: '/api/auth/login', headers: { origin: 'https://attacker.example' },
+      payload: { email: config.adminEmail, password: config.adminPassword }
+    });
+    assert.equal(forbiddenOrigin.statusCode, 403, 'Unknown browser origins must not submit admin changes');
+
+    const login = await app.inject({
+      method: 'POST', url: '/api/auth/login',
+      payload: { email: config.adminEmail, password: config.adminPassword }
+    });
+    assert.equal(login.statusCode, 200, login.body);
+    const cookieHeader = login.headers['set-cookie'];
+    const cookie = (Array.isArray(cookieHeader) ? cookieHeader[0] : cookieHeader || '').split(';')[0];
+    assert.ok(cookie.startsWith('webchatbot_session='), 'Login must set session cookie');
+    const authHeaders = { cookie };
+    const bots = await app.inject({ method: 'GET', url: '/api/bots', headers: authHeaders });
+    assert.equal(bots.statusCode, 200, bots.body);
+    assert.ok(bots.json().bots.some((b: { id: string }) => b.id === STARTER_BOT_ID));
+
+    const question = 'How do I submit a complaint?';
+    const expectedAnswer = 'Use the verified official support contact form.';
+    const faq = await app.inject({
+      method: 'POST', url: '/api/bots/' + STARTER_BOT_ID + '/faqs',
+      headers: authHeaders, payload: { question, answer: expectedAnswer, approved: true }
+    });
+    assert.equal(faq.statusCode, 200, faq.body);
+
+    const questions = await app.inject({
+      method: 'GET', url: '/api/public/bots/' + STARTER_BOT_ID + '/questions'
+    });
+    assert.equal(questions.statusCode, 200);
+    assert.ok(questions.json().questions.includes(question));
+
+    const document = await app.inject({
+      method: 'POST', url: '/api/bots/' + STARTER_BOT_ID + '/documents',
+      headers: authHeaders,
+      payload: { title: 'Contact guide', content: 'You may contact our helpdesk using the official support contact form.' }
+    });
+    assert.equal(document.statusCode, 200, document.body);
+    assert.ok(document.json().document.chunkCount > 0);
+
+    const visitorId = randomUUID();
+    const webMessage = await app.inject({
+      method: 'POST', url: '/api/public/bots/' + STARTER_BOT_ID + '/message',
+      payload: { visitorId, body: question }
+    });
+    assert.equal(webMessage.statusCode, 200, webMessage.body);
+    assert.equal(webMessage.json().reply.body, expectedAnswer, 'Verified Q&A must take precedence');
+    const conversationId: string = webMessage.json().conversationId;
+
+    const history = await app.inject({
+      method: 'POST', url: '/api/public/bots/' + STARTER_BOT_ID + '/history',
+      payload: { visitorId }
+    });
+    assert.equal(history.statusCode, 200, history.body);
+    assert.equal(history.json().messages.length, 2);
+    assert.deepEqual(history.json().messages.map((x: { sender: string }) => x.sender), ['user','ai']);
+
+    const takeover = await app.inject({
+      method: 'PATCH', url: '/api/conversations/' + conversationId,
+      headers: authHeaders, payload: { mode: 'human' }
+    });
+    assert.equal(takeover.statusCode, 200, takeover.body);
+    assert.equal(takeover.json().conversation.mode, 'human');
+    const reply = await app.inject({
+      method: 'POST', url: '/api/conversations/' + conversationId + '/messages',
+      headers: authHeaders, payload: { body: 'A real support agent is here now.' }
+    });
+    assert.equal(reply.statusCode, 200, reply.body);
+    const updated = await app.inject({
+      method: 'POST', url: '/api/public/bots/' + STARTER_BOT_ID + '/history',
+      payload: { visitorId }
+    });
+    assert.equal(updated.json().messages.length, 3);
+    assert.equal(updated.json().messages[2].sender, 'agent');
+
+    const fakeMeta = await app.inject({
+      method: 'POST', url: '/webhooks/meta', payload: { object: 'page', entry: [] }
+    });
+    assert.equal(fakeMeta.statusCode, 401, 'Unsigned Meta webhooks must be rejected');
+    const missingTelegram = await app.inject({
+      method: 'POST', url: '/webhooks/telegram/' + randomUUID(),
+      payload: { update_id: 1 }
+    });
+    assert.equal(missingTelegram.statusCode, 404, 'Unconfigured Telegram endpoints must not process messages');
+
+    const audit = await app.inject({ method: 'GET', url: '/api/audit', headers: authHeaders });
+    assert.equal(audit.statusCode, 200);
+    assert.ok(audit.json().audit.some((entry: { action: string }) => entry.action === 'conversation.update'));
+
+    const feedWithoutAllowlist = await app.inject({
+      method: 'POST', url: '/api/bots/' + STARTER_BOT_ID + '/feeds',
+      headers: authHeaders, payload: { name: 'Unsafe internal host', url: 'https://localhost/private' }
+    });
+    assert.equal(feedWithoutAllowlist.statusCode, 400, 'SSRF-protected feed should reject internal hosts');
+
+    console.log('PASS API integration: health, auth, origin defense, Q&A, documents, web chat, inbox takeover, agent reply, verified webhooks, audit, feed safety');
+  } finally {
+    await app.close();
+    await pool.end();
+  }
+}
+smoke().catch(error => { console.error(error); process.exitCode = 1; });

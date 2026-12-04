@@ -6,6 +6,29 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: webchatbot
+          POSTGRES_PASSWORD: webchatbot
+          POSTGRES_DB: webchatbot
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U webchatbot -d webchatbot"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      BOOTSTRAP_ADMIN_EMAIL: ci-admin@example.com
+      BOOTSTRAP_ADMIN_PASSWORD: ci-temporary-password-not-for-production
+      DATABASE_URL: postgres://webchatbot:webchatbot@localhost:5434/webchatbot
+      OLLAMA_BASE_URL: ''
+      OLLAMA_CHAT_MODEL: ''
+      OLLAMA_EMBED_MODEL: ''
+      QDRANT_URL: ''
+      APP_ORIGIN: http://localhost:5173
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,6 +40,8 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
+      - name: Database and API integration smoke
+        run: npm run smoke -w @webchatbot/server
       - name: Build
         run: npm run build
       - name: UI detector
