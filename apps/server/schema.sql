@@ -41,8 +41,9 @@ CREATE TABLE IF NOT EXISTS feeds (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL REFERENCES workspaces(id),
   bot_id uuid NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
   url text NOT NULL, name text NOT NULL, status text NOT NULL DEFAULT 'pending',
-  last_error text, last_synced_at timestamptz, created_at timestamptz NOT NULL DEFAULT now()
+  last_error text, last_synced_at timestamptz, last_attempted_at timestamptz, created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE feeds ADD COLUMN IF NOT EXISTS last_attempted_at timestamptz;
 CREATE TABLE IF NOT EXISTS connections (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL REFERENCES workspaces(id),
   bot_id uuid NOT NULL REFERENCES bots(id) ON DELETE CASCADE,

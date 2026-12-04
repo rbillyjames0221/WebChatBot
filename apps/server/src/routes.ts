@@ -6,7 +6,7 @@ import { config, WORKSPACE_ID } from './config.js';
 import { query, activity, audit } from './db.js';
 import { currentUser, login, logout, requireAdmin, signedIn } from './auth.js';
 import { acceptMessage, respondConversation, sendAgentMessage } from './chat.js';
-import { addDocument, validateFeedUrl } from './knowledge.js';
+import { addDocument, removeDocument, validateFeedUrl } from './knowledge.js';
 import { createConnection, registerTelegramWebhook } from './channels.js';
 
 const id = z.string().uuid();
@@ -171,9 +171,8 @@ export async function adminRoutes(app: FastifyInstance) {
     return { document };
   });
   app.delete<{ Params: { id: string } }>('/documents/:id', async req => {
-    const rows = await query<{ id: string }>(
-      'DELETE FROM documents WHERE id=$1 AND workspace_id=$2 RETURNING id', [id.parse(req.params.id), WORKSPACE_ID]);
-    if (!rows.length) throw problem(404, 'Document not found.');
+    const removed = await removeDocument(id.parse(req.params.id));
+    if (!removed) throw problem(404, 'Document not found.');
     await activity('document.deleted', req.params.id);
     return { deleted: true };
   });

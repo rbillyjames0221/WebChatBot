@@ -1,7 +1,7 @@
 
 import { query } from './db.js';
 import { respondConversation } from './chat.js';
-import { indexDocument, syncFeed } from './knowledge.js';
+import { indexDocument, syncFeed, deleteVectorPoints } from './knowledge.js';
 import { deliverOne } from './channels.js';
 
 type Job = { id: string; type: string; payload: Record<string, string>; attempts: number };
@@ -14,6 +14,7 @@ export async function runJobOnce(): Promise<boolean> {
     if (job.type === 'respond') await respondConversation(job.payload.conversationId, job.payload.messageId);
     else if (job.type === 'index-document') await indexDocument(job.payload.documentId);
     else if (job.type === 'sync-feed') await syncFeed(job.payload.feedId);
+    else if (job.type === 'delete-embeddings') await deleteVectorPoints(job.payload.chunkIds as unknown as string[]);
     else throw new Error('Unsupported job: ' + job.type);
     await query("UPDATE jobs SET status='completed',leased_until=NULL,last_error=NULL WHERE id=$1", [job.id]);
   } catch (error) {
@@ -26,7 +27,7 @@ export async function runJobOnce(): Promise<boolean> {
 }
 export async function enqueueDueFeeds() {
   const rows = await query<{ id: string }>(
-    "SELECT f.id FROM feeds f WHERE (f.last_synced_at IS NULL OR f.last_synced_at < now() - interval '24 hours') AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.type='sync-feed' AND j.payload->>'feedId'=f.id::text AND j.status IN ('queued','running')) LIMIT 50"
+    "SELECT f.id FROM feeds f WHERE (f.last_attempted_at IS NULL OR f.last_attempted_at < now() - interval '24 hours') AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.type='sync-feed' AND j.payload->>'feedId'=f.id::text AND j.status IN ('queued','running')) LIMIT 50"
   );
   for (const row of rows) await query(
     'INSERT INTO jobs(type,payload) VALUES($1,$2::jsonb)', ['sync-feed', JSON.stringify({ feedId: row.id })]);

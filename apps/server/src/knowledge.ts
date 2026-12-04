@@ -187,10 +187,42 @@ export async function downloadFeed(rawUrl: string): Promise<{ title: string; con
   return { title, content };
 }
 
+/**
+ * Delete authoritative content and schedule deletion of derived Qdrant points
+ * in the SAME PostgreSQL transaction. Retrieval always revalidates existence.
+ */
+export async function removeDocument(documentId: string): Promise<boolean> {
+  return transaction(async client => {
+    const record = await client.query<{ id: string }>(
+      'SELECT id FROM documents WHERE id=$1 AND workspace_id=$2 FOR UPDATE', [documentId, WORKSPACE_ID]);
+    if (!record.rowCount) return false;
+    const chunks = await client.query<{ id: string }>(
+      'SELECT id FROM chunks WHERE document_id=$1', [documentId]);
+    await client.query('DELETE FROM documents WHERE id=$1 AND workspace_id=$2', [documentId, WORKSPACE_ID]);
+    const chunkIds = chunks.rows.map(chunk => chunk.id);
+    if (chunkIds.length) {
+      await client.query('INSERT INTO jobs(type,payload) VALUES($1,$2::jsonb)',
+        ['delete-embeddings', JSON.stringify({ chunkIds })]);
+    }
+    return true;
+  });
+}
+
+export async function deleteVectorPoints(chunkIds: string[]) {
+  if (!chunkIds.length) return;
+  if (!config.qdrantUrl) throw new Error('Qdrant must be configured before deleting stored vectors.');
+  for (let pos = 0; pos < chunkIds.length; pos += 96) {
+    await qdrant('/collections/' + collection + '/points/delete?wait=true', 'POST', {
+      points: chunkIds.slice(pos, pos + 96)
+    });
+  }
+}
+
 export async function syncFeed(feedId: string) {
   const [feed] = await query<{ id: string; bot_id: string; url: string; name: string }>(
     'SELECT id,bot_id,url,name FROM feeds WHERE id=$1', [feedId]);
   if (!feed) throw new Error('Feed not found.');
+  await query('UPDATE feeds SET last_attempted_at=now() WHERE id=$1', [feedId]);
   try {
     const { content } = await downloadFeed(feed.url);
     const [existing] = await query<{ id: string; content: string }>(
@@ -198,7 +230,7 @@ export async function syncFeed(feedId: string) {
       [feed.bot_id, 'feed', feed.url]);
     if (!existing || existing.content !== content) {
       await addDocument(feed.bot_id, feed.name, content, 'feed', feed.url);
-      if (existing) await query('DELETE FROM documents WHERE id=$1', [existing.id]);
+      if (existing) await removeDocument(existing.id);
     }
     await query("UPDATE feeds SET status='ready',last_synced_at=now(),last_error=NULL WHERE id=$1", [feedId]);
   } catch (error) {
