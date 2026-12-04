@@ -18,6 +18,9 @@ async function call(method, path, data) {
 }
 async function snap(name, path, target, targetPage = page) {
   await targetPage.goto(host + path, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  // App initializes its active route from the URL hash at module load time.
+  // A same-document hash navigation does not reconstruct that state; reload intentionally.
+  await targetPage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   await targetPage.locator(target).first().waitFor({ state: 'visible', timeout: 20000 });
   await targetPage.waitForTimeout(1050);
   await targetPage.screenshot({ path: directory + '/' + name + '.png', fullPage: true, animations: 'disabled' });
