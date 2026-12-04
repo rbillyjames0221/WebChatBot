@@ -131,7 +131,23 @@ button:disabled { opacity:.45; cursor:not-allowed; }
     list.scrollTop = list.scrollHeight;
     return outer;
   }
+  var sampleHistory = [];
   async function request(path, body) {
+    if (params.get('mock') === '1') {
+      if (path === '') return { id: botId, name: 'WebChatBot Support', greeting: 'Welcome! What can I help you find?', accent: '#1b6253', allowed_origins: [] };
+      if (path === '/questions') return { questions: ['What are your support hours?', 'How do I reset my password?', 'Where can I find my invoice?'] };
+      if (path === '/history') return { messages: sampleHistory };
+      if (path === '/message') {
+        var stamp = Date.now() + '-' + Math.random().toString(16).slice(2);
+        sampleHistory.push({ id: 'demo-user-' + stamp, sender: 'user', body: body.body, references_json: [] });
+        sampleHistory.push({ id: 'demo-ai-' + stamp, sender: 'ai',
+          body: 'This is an example grounded response in the preview. In the full application, the assistant answers from your verified knowledge base. [1]',
+          references_json: [{ title: 'Customer service handbook', snippet: 'Illustrative reference for the preview.' }]
+        });
+        return { conversationId: 'example-conversation', reply: sampleHistory[sampleHistory.length - 1] };
+      }
+      throw Error('Unsupported preview request');
+    }
     var response = await fetch('/api/public/bots/' + botId + path, {
       method: body ? 'POST' : 'GET',
       headers: { 'content-type': 'application/json' },

@@ -469,3 +469,8 @@ small { color: var(--muted); }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
 }
+
+.demo-banner { display:flex; align-items:center; gap:18px; padding:12px 16px; margin:-9px 0 27px; background:#fff3e9; color:#743c2c; border:1px solid #efc9b1; border-radius:10px; font-size:12px; line-height:1.5; }
+.demo-banner strong { font-size:10px; letter-spacing:.08em; white-space:nowrap; }
+.demo-banner span { flex:1; }
+@media(max-width:600px){.demo-banner{display:block;padding:12px}.demo-banner strong{display:block;margin-bottom:5px}}
