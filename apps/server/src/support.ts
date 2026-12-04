@@ -265,62 +265,15 @@ export async function supportRoutes(app: FastifyInstance) {
     if(input.role!==undefined)changes.push(['role',input.role]);
     if(input.active!==undefined)changes.push(['is_active',input.active]);
     if(input.newPassword!==undefined)changes.push(['password_hash',hashPassword(input.newPassword)]);
-    const [user]=await query(
-      'UPDATE users SET '+changes.map(([field],index)=>field+'=
-
-  app.get('/quality',async () => {
-    const [summary]=await query<{
-      positive: string; negative: string; rated: string; unanswered: string; tickets_open: string;
-    }>(
-      "SELECT (SELECT count(*) FROM message_feedback f WHERE f.workspace_id=$1 AND score=1)::text AS positive,(SELECT count(*) FROM message_feedback f WHERE f.workspace_id=$1 AND score=-1)::text AS negative,(SELECT count(*) FROM message_feedback f WHERE f.workspace_id=$1)::text AS rated,(SELECT count(*) FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.workspace_id=$1 AND m.sender='ai' AND m.body ILIKE '%couldn''t find a reliable answer%')::text AS unanswered,(SELECT count(*) FROM tickets WHERE workspace_id=$1 AND status IN ('open','in_progress'))::text AS tickets_open",
-      [WORKSPACE_ID]);
-    const latest=await query(
-      "SELECT f.id,f.score,f.comment,f.created_at,m.body AS answer,c.contact_name,c.channel,b.name AS bot_name FROM message_feedback f JOIN messages m ON m.id=f.message_id JOIN conversations c ON c.id=f.conversation_id JOIN bots b ON b.id=f.bot_id WHERE f.workspace_id=$1 ORDER BY f.created_at DESC LIMIT 30",
-      [WORKSPACE_ID]);
-    return {
-      summary: Object.fromEntries(Object.entries(summary).map(([key,value])=>[key,Number(value)])),
-      latest
-    };
-  });
-}
-+(index+1)).join(',')+
-        ' WHERE id=
-
-  app.get('/quality',async () => {
-    const [summary]=await query<{
-      positive: string; negative: string; rated: string; unanswered: string; tickets_open: string;
-    }>(
-      "SELECT (SELECT count(*) FROM message_feedback f WHERE f.workspace_id=$1 AND score=1)::text AS positive,(SELECT count(*) FROM message_feedback f WHERE f.workspace_id=$1 AND score=-1)::text AS negative,(SELECT count(*) FROM message_feedback f WHERE f.workspace_id=$1)::text AS rated,(SELECT count(*) FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.workspace_id=$1 AND m.sender='ai' AND m.body ILIKE '%couldn''t find a reliable answer%')::text AS unanswered,(SELECT count(*) FROM tickets WHERE workspace_id=$1 AND status IN ('open','in_progress'))::text AS tickets_open",
-      [WORKSPACE_ID]);
-    const latest=await query(
-      "SELECT f.id,f.score,f.comment,f.created_at,m.body AS answer,c.contact_name,c.channel,b.name AS bot_name FROM message_feedback f JOIN messages m ON m.id=f.message_id JOIN conversations c ON c.id=f.conversation_id JOIN bots b ON b.id=f.bot_id WHERE f.workspace_id=$1 ORDER BY f.created_at DESC LIMIT 30",
-      [WORKSPACE_ID]);
-    return {
-      summary: Object.fromEntries(Object.entries(summary).map(([key,value])=>[key,Number(value)])),
-      latest
-    };
-  });
-}
-+(changes.length+1)+' AND workspace_id=
-
-  app.get('/quality',async () => {
-    const [summary]=await query<{
-      positive: string; negative: string; rated: string; unanswered: string; tickets_open: string;
-    }>(
-      "SELECT (SELECT count(*) FROM message_feedback f WHERE f.workspace_id=$1 AND score=1)::text AS positive,(SELECT count(*) FROM message_feedback f WHERE f.workspace_id=$1 AND score=-1)::text AS negative,(SELECT count(*) FROM message_feedback f WHERE f.workspace_id=$1)::text AS rated,(SELECT count(*) FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.workspace_id=$1 AND m.sender='ai' AND m.body ILIKE '%couldn''t find a reliable answer%')::text AS unanswered,(SELECT count(*) FROM tickets WHERE workspace_id=$1 AND status IN ('open','in_progress'))::text AS tickets_open",
-      [WORKSPACE_ID]);
-    const latest=await query(
-      "SELECT f.id,f.score,f.comment,f.created_at,m.body AS answer,c.contact_name,c.channel,b.name AS bot_name FROM message_feedback f JOIN messages m ON m.id=f.message_id JOIN conversations c ON c.id=f.conversation_id JOIN bots b ON b.id=f.bot_id WHERE f.workspace_id=$1 ORDER BY f.created_at DESC LIMIT 30",
-      [WORKSPACE_ID]);
-    return {
-      summary: Object.fromEntries(Object.entries(summary).map(([key,value])=>[key,Number(value)])),
-      latest
-    };
-  });
-}
-+(changes.length+2)+
-        ' RETURNING id,email,role,is_active,created_at',
-      [...changes.map(([,value])=>value),memberId,WORKSPACE_ID]);
+    const sql =
+      'UPDATE users SET ' +
+      changes.map(([field],index) => field+'=$'+(index+1)).join(',') +
+      ' WHERE id=$'+(changes.length+1) +
+      ' AND workspace_id=$'+(changes.length+2) +
+      ' RETURNING id,email,role,is_active,created_at';
+    const [user]=await query(sql, [
+      ...changes.map(([,value])=>value),memberId,WORKSPACE_ID
+    ]);
     if(input.active===false || input.newPassword!==undefined)
       await query('DELETE FROM sessions WHERE user_id=$1',[memberId]);
     await audit(signedIn(req).id,'team.update',{userId:memberId,fields:Object.keys(input)});
