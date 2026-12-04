@@ -95,8 +95,8 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get('/overview', async () => {
     const [stats] = await query<{
       bots: string; documents: string; faqs: string; open_conversations: string;
-      needs_human: string; failed_deliveries: string;
-    }>("SELECT (SELECT count(*) FROM bots WHERE workspace_id=$1)::text AS bots, (SELECT count(*) FROM documents WHERE workspace_id=$1)::text AS documents, (SELECT count(*) FROM faqs WHERE workspace_id=$1 AND approved)::text AS faqs, (SELECT count(*) FROM conversations WHERE workspace_id=$1 AND status='open')::text AS open_conversations, (SELECT count(*) FROM conversations WHERE workspace_id=$1 AND mode='human' AND status='open')::text AS needs_human, (SELECT count(*) FROM outbox o JOIN conversations c ON c.id=o.conversation_id WHERE c.workspace_id=$1 AND o.status IN ('failed','blocked'))::text AS failed_deliveries",
+      needs_human: string; failed_deliveries: string; active_tickets: string; rated_answers: string;
+    }>("SELECT (SELECT count(*) FROM bots WHERE workspace_id=$1)::text AS bots, (SELECT count(*) FROM documents WHERE workspace_id=$1)::text AS documents, (SELECT count(*) FROM faqs WHERE workspace_id=$1 AND approved)::text AS faqs, (SELECT count(*) FROM conversations WHERE workspace_id=$1 AND status='open')::text AS open_conversations, (SELECT count(*) FROM conversations WHERE workspace_id=$1 AND mode='human' AND status='open')::text AS needs_human, (SELECT count(*) FROM outbox o JOIN conversations c ON c.id=o.conversation_id WHERE c.workspace_id=$1 AND o.status IN ('failed','blocked'))::text AS failed_deliveries,(SELECT count(*) FROM tickets WHERE workspace_id=$1 AND status IN ('open','in_progress'))::text AS active_tickets,(SELECT count(*) FROM message_feedback WHERE workspace_id=$1)::text AS rated_answers",
       [WORKSPACE_ID]);
     const recent = await query(
       'SELECT event_type,entity_id,created_at FROM activity_events WHERE workspace_id=$1 ORDER BY id DESC LIMIT 12',

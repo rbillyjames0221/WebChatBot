@@ -1,5 +1,5 @@
 
-import { ArrowUpRight, BookOpen, Bot, CircleAlert, Inbox, MessageSquareText, PlugZap } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Bot, CircleAlert, Inbox, MessageSquareText, PlugZap, TicketCheck, ThumbsUp } from 'lucide-react';
 import { prettyDate } from '../api';
 import { isShowcase } from '../demo';
 import { useData } from '../useData';
@@ -7,7 +7,7 @@ import { ActionLink, Busy, Empty, ErrorBox, Heading, Panel } from '../ui';
 import type { ViewProps } from '../types';
 
 type OverviewData = {
-  stats: { bots: number; documents: number; faqs: number; open_conversations: number; needs_human: number; failed_deliveries: number };
+  stats: { bots: number; documents: number; faqs: number; open_conversations: number; needs_human: number; failed_deliveries: number; active_tickets: number; rated_answers: number };
   recent: Array<{ event_type: string; entity_id: string; created_at: string }>;
 };
 
@@ -20,7 +20,9 @@ export function Overview({ revision, navigate }: ViewProps) {
     { label: 'Open conversations', value: data.stats.open_conversations, icon: Inbox, action: 'inbox', detail: 'Across connected channels' },
     { label: 'Needs a person', value: data.stats.needs_human, icon: CircleAlert, action: 'inbox', detail: 'Human-owned conversations' },
     { label: 'Assistants', value: data.stats.bots, icon: Bot, action: 'assistants', detail: 'Configured in this workspace' },
-    { label: 'Knowledge sources', value: data.stats.documents, icon: BookOpen, action: 'knowledge', detail: data.stats.faqs + ' verified Q&A entries' }
+    { label: 'Knowledge sources', value: data.stats.documents, icon: BookOpen, action: 'knowledge', detail: data.stats.faqs + ' verified Q&A entries' },
+    { label: 'Open tickets', value: data.stats.active_tickets, icon: TicketCheck, action: 'tickets', detail: 'Reports awaiting resolution' },
+    { label: 'Answer ratings', value: data.stats.rated_answers, icon: ThumbsUp, action: 'quality', detail: 'Customer quality feedback' }
   ];
   return <>
     <Heading title="At a glance" subtitle={isShowcase() ? "Explore illustrative activity and sample workspace metrics." : "Real activity and knowledge from your workspace. No sample metrics."} />

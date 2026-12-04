@@ -132,7 +132,7 @@ export async function demoApi<T>(path: string, options: RequestInit = {}): Promi
   if (clean === '/auth/me') value = { user: demoUser };
   else if (clean === '/bots') value = { bots };
   else if (clean === '/overview') value = {
-    stats: { bots: bots.length, documents: documents.length, faqs: faqs.length, open_conversations: 4, needs_human: 2, failed_deliveries: 0 },
+    stats: { bots: bots.length, documents: documents.length, faqs: faqs.length, open_conversations: 4, needs_human: 2, failed_deliveries: 0, active_tickets: 2, rated_answers: 31 },
     recent: [
       { event_type: 'message.created', entity_id: 'chat1', created_at: ago(.1) },
       { event_type: 'conversation.updated', entity_id: 'chat1', created_at: ago(.3) },
