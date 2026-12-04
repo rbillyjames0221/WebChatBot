@@ -134,7 +134,7 @@ export function Tickets({ bots, notify, revision, refresh, navigate }: ViewProps
           </div>
           {selectedTicket.conversation_id && <Button onClick={openLinkedConversation}><MessageSquareText size={16}/> Open linked conversation <ArrowUpRight size={15}/></Button>}
           <div className="ticket-notes"><div className="panel-title"><div><h3>Internal case notes</h3><p>Only signed-in staff can see these notes.</p></div></div>
-            {detail.data.notes.length ? <div className="notes-list">{detail.data.notes.map(n=><article key={n.id} className="case-note"><div><strong>{n.author}</strong><small>{prettyDate(n.created_at)}</small></div><p>{n.body}</p></article>)}</div>:
+            {detail.data?.notes?.length ? <div className="notes-list">{(detail.data?.notes || []).map(n=><article key={n.id} className="case-note"><div><strong>{n.author}</strong><small>{prettyDate(n.created_at)}</small></div><p>{n.body}</p></article>)}</div>:
               <p className="helper-text">No internal updates yet.</p>}
             <form onSubmit={addNote} className="case-note-form">
               <label className="sr-only" htmlFor="ticket-note">Internal ticket note</label>
