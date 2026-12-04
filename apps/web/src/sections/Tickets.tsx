@@ -24,7 +24,7 @@ const choices = ['open','in_progress','resolved','closed','all'] as const;
 type StatusChoice = typeof choices[number];
 
 export function Tickets({ bots, notify, revision, refresh, navigate }: ViewProps) {
-  const [filter, setFilter] = useState<StatusChoice>('open');
+  const [filter, setFilter] = useState<StatusChoice>('all');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState('');
   const [showCreate, setShowCreate] = useState(false);
