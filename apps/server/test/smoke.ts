@@ -125,7 +125,107 @@ async function smoke() {
     });
     assert.equal(feedWithoutAllowlist.statusCode, 400, 'SSRF-protected feed should reject internal hosts');
 
-    console.log('PASS API integration: health, auth, origin defense, Q&A, documents, web chat, inbox takeover, agent reply, verified webhooks, audit, feed safety');
+
+    const invalidTicket = await app.inject({
+      method: 'POST', url: '/api/public/bots/' + STARTER_BOT_ID + '/tickets',
+      payload: {
+        visitorId, name: 'Test Visitor', email: 'test@example.org',
+        subject: 'Form issue', description: 'The support form did not load.',
+        consent: false
+      }
+    });
+    assert.equal(invalidTicket.statusCode, 400, 'A customer must consent before filing a ticket.');
+
+    const ticketCreated = await app.inject({
+      method: 'POST', url: '/api/public/bots/' + STARTER_BOT_ID + '/tickets',
+      payload: {
+        visitorId, name: 'Test Visitor', email: 'test@example.org',
+        subject: 'Form issue', description: 'The support form did not load.',
+        consent: true
+      }
+    });
+    assert.equal(ticketCreated.statusCode, 201, ticketCreated.body);
+    const ticketId = ticketCreated.json().ticket.id as string;
+    assert.ok(ticketCreated.json().ticket.number, 'Customer receives a report reference.');
+    const ticketDetails = await app.inject({
+      method: 'GET', url: '/api/tickets/' + ticketId, headers: authHeaders
+    });
+    assert.equal(ticketDetails.statusCode, 200, ticketDetails.body);
+    assert.equal(ticketDetails.json().ticket.conversation_id, conversationId);
+
+    const updatedTicket = await app.inject({
+      method: 'PATCH', url: '/api/tickets/' + ticketId, headers: authHeaders,
+      payload: { status: 'in_progress', priority: 'high', assignedTo: login.json().user.id }
+    });
+    assert.equal(updatedTicket.statusCode, 200, updatedTicket.body);
+    assert.equal(updatedTicket.json().ticket.status, 'in_progress');
+
+    const caseNote = await app.inject({
+      method: 'POST', url: '/api/tickets/' + ticketId + '/notes', headers: authHeaders,
+      payload: { body: 'Investigating customer form behavior. This note must stay private.' }
+    });
+    assert.equal(caseNote.statusCode, 200, caseNote.body);
+    const caseAfterNote = await app.inject({
+      method: 'GET', url: '/api/tickets/' + ticketId, headers: authHeaders
+    });
+    assert.equal(caseAfterNote.json().notes.length, 1);
+
+    const privateConvoNote = await app.inject({
+      method: 'POST', url: '/api/conversations/' + conversationId + '/notes',
+      headers: authHeaders, payload: { body: 'Internal only: follow up with customer.' }
+    });
+    assert.equal(privateConvoNote.statusCode, 200, privateConvoNote.body);
+    const withTags = await app.inject({
+      method: 'PATCH', url: '/api/conversations/' + conversationId + '/labels',
+      headers: authHeaders, payload: { tags: ['Needs review', 'Ticket opened'], assignedTo: login.json().user.id }
+    });
+    assert.equal(withTags.statusCode, 200, withTags.body);
+    assert.deepEqual(withTags.json().conversation.tags, ['Needs review','Ticket opened']);
+    const tagsOnly = await app.inject({
+      method: 'PATCH', url: '/api/conversations/' + conversationId + '/labels',
+      headers: authHeaders, payload: { tags: ['Escalated'] }
+    });
+    assert.equal(tagsOnly.statusCode, 200, tagsOnly.body);
+    assert.equal(tagsOnly.json().conversation.assigned_to, login.json().user.id,
+      'Tags-only patch must not clear agent assignment');
+
+    const aiMessageId = webMessage.json().reply.messageId as string;
+    const badFeedback = await app.inject({
+      method: 'POST', url: '/api/public/bots/' + STARTER_BOT_ID + '/feedback',
+      payload: { visitorId: randomUUID(), messageId: aiMessageId, score: -1 }
+    });
+    assert.equal(badFeedback.statusCode, 404, 'A different visitor cannot rate an unrelated thread.');
+    const feedback = await app.inject({
+      method: 'POST', url: '/api/public/bots/' + STARTER_BOT_ID + '/feedback',
+      payload: { visitorId, messageId: aiMessageId, score: 1 }
+    });
+    assert.equal(feedback.statusCode, 200, feedback.body);
+    const updatedFeedback = await app.inject({
+      method: 'POST', url: '/api/public/bots/' + STARTER_BOT_ID + '/feedback',
+      payload: { visitorId, messageId: aiMessageId, score: -1, comment: 'This did not help.' }
+    });
+    assert.equal(updatedFeedback.statusCode, 200, updatedFeedback.body);
+
+    const quality = await app.inject({ method: 'GET', url: '/api/quality', headers: authHeaders });
+    assert.equal(quality.statusCode, 200, quality.body);
+    assert.equal(quality.json().summary.negative, 1, 'Repeated rating should update, not double count');
+    assert.equal(quality.json().summary.positive, 0);
+    const privateHistory = await app.inject({
+      method: 'POST', url: '/api/public/bots/' + STARTER_BOT_ID + '/history',
+      payload: { visitorId }
+    });
+    assert.equal(privateHistory.statusCode, 200);
+    assert.ok(!privateHistory.json().messages.some((m: { body: string }) =>
+      m.body.includes('Internal only')), 'Internal notes must never appear in public widget history');
+
+    const caseList = await app.inject({ method: 'GET', url: '/api/tickets?status=in_progress', headers: authHeaders });
+    assert.equal(caseList.statusCode, 200);
+    assert.ok(caseList.json().tickets.some((t: { id: string }) => t.id === ticketId));
+    const csv = await app.inject({ method: 'GET', url: '/api/tickets/export.csv', headers: authHeaders });
+    assert.equal(csv.statusCode, 200);
+    assert.ok(csv.body.includes('Form issue') && csv.headers['content-type']?.includes('text/csv'));
+
+    console.log('PASS API integration: health, auth, origin defense, Q&A, documents, web chat, inbox takeover, agent reply, verified webhooks, audit, feed safety, tickets, ticket notes, feedback, labels and privacy');
   } finally {
     await app.close();
     await pool.end();
