@@ -57,3 +57,18 @@ Test suites currently cover chunk splitting, password security and provider pars
 - The widget loader uses a browser frame; widget messages share the same API and database as messaging channels.
 - Feed fetches must be approved in `FEED_ALLOWED_HOSTS`; no redirects/HTTP/private-address fetches should be allowed.
 - Record real delivery errors. Do not print token-bearing provider URLs in logs. Telegram API token is part of its endpoint URL, so sanitize diagnostics.
+
+
+## Staff roles, tickets and feedback
+
+New installations bootstrap an owner. This owner may provision staff in the Team access dashboard with a unique temporary password (minimum 12 characters). Agents can reply to conversations, create/update cases, manage internal notes, labels and assignments. Administrators can configure assistants and provider channels. Viewers have read-only dashboard access. Owner-only team changes revoke sessions after password resets or account deactivation.
+
+Additional routes:
+
+- `POST /api/public/bots/:id/tickets`: customer support report with explicit consent, name, email, subject, description, and visitor session UUID.
+- `POST /api/public/bots/:id/feedback`: thumbs-up/thumbs-down for a specific assistant message belonging to that visitor.
+- `GET|POST /api/tickets`, `GET|PATCH /api/tickets/:id`, `GET /api/tickets/export.csv`, `POST /api/tickets/:id/notes`.
+- `GET|POST /api/conversations/:id/notes`, `PATCH /api/conversations/:id/labels`.
+- `GET|POST /api/team`, `PATCH /api/team/:id`, `GET /api/quality`.
+
+Public report data and ratings should not be exercised against real customers without privacy notices, retention policy, spam controls and production hardening. The Vercel `/showcase` is synthetic and cannot mutate the real backend.

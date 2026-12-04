@@ -4,8 +4,9 @@ This repo is a working **omnichannel RAG chatbot** implementation, not just a de
 
 ## Existing modules
 
-- `apps/server`: Fastify API, auth, PostgreSQL schema, document ingestion, RAG, channel adapters, workers, webhooks.
-- `apps/web`: React 19/Vite responsive marketing page, dashboard, inbox, studio, integrations, analytics, embeddable iframe widget.
+- `apps/server`: Fastify API, roles and auth, PostgreSQL schema, document ingestion, RAG, ticket/feedback endpoints, channels, workers and webhooks. 
+- `apps/server/src/support.ts`: public consent-based ticket/report and feedback APIs, internal notes, team management and response-quality reporting.
+- `apps/web`: React 19/Vite responsive marketing page, dashboard, inbox, studio, integrations, ticket/quality/team UI, embeddable iframe widget.
 - `docs/ARCHITECTURE.md`: current dataflow, limits and security considerations.
 - `.unslop-anything/chart.md`: exact UI design and behavior principles.
 

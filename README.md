@@ -23,9 +23,11 @@
 - **Dashboard:** overview with actual counts/activity, light/dark themes, responsive side navigation and mobile bottom navigation.
 - **AI studio:** create/configure/pause assistants, add manual knowledge, upload PDF/DOCX/TXT/MD/CSV/JSON, manage approved answers, sync opt-in HTTPS feeds, test model responses.
 - **RAG:** deterministic chunking, PostgreSQL full-text search, optional Qdrant embeddings, context-limited model prompts, responses with source references. Exact approved Q&A answers are prioritized.
-- **Unified inbox:** channel and activity filters, messages, citations, human takeover/return-to-AI and outbound agent replies.
-- **Widget:** a one-tag iframe loader, visitor session history, suggestions, source details, mobile fullscreen chat and configurable greeting/accent.
+- **Unified inbox:** channel/activity filters, messages and citations, human takeover/return-to-AI, outbound replies, private staff notes, searchable conversation tags and agent assignment.
+- **Widget:** one-tag iframe loader, visitor history, suggestions, citations, mobile fullscreen chat, helpful/not-helpful response ratings, a support report form with explicit consent, and configurable greeting/accent.
 - **Channel gateway:** authenticated Meta HMAC and Telegram secret webhooks, inbound deduplication, asynchronous responses, durable outbound delivery and basic channel-window policy.
+- **Support operations:** public/customer and manual tickets, case status/priority, assignments, internal notes, CSV export, feedback analytics and a response-quality dashboard.
+- **Staff access:** owner-provisioned agents, administrators and read-only viewers; server-enforced route permissions, password rotation, account deactivation and session revocation.
 - **Operations:** provider configuration status, jobs/audit log, 14-day message counts, channel and delivery summaries.
 - **CI:** type checks, unit tests, build and source-level `unslop-anything` quality check.
 
@@ -94,7 +96,10 @@ Without a working LLM, the assistant returns a **cited knowledge excerpt** inste
 4. Ask a question in **Playground**. Source references appear with responses.
 5. Open **Widget builder**, customize its welcome and accent color, and preview an actual chat.
 6. Copy the embed script from the widget builder into the site where you want to publish it.
-7. Visit **Inbox** to see the conversation and take over as a human if needed.
+7. Open **Inbox** to see the conversation, take over as a human, assign a teammate, add private notes, and tag the thread.
+8. From the widget, click **File a report** to create a tracked support ticket. Visitors must consent before submitting contact information.
+9. Open **Support tickets** to prioritize cases, assign a teammate, and resolve them. Use **Response quality** to review ratings and unanswered requests.
+10. As owner, visit **Team access** to add agent, administrator, or viewer accounts. Share temporary passwords securely.
 
 To publish the widget, use a public HTTPS hostname that serves `widget.js`, `widget.html` and the `/api` endpoints. If you use `allowed_origins`, list the exact website origins including scheme, e.g. `https://support.example.com`.
 
@@ -173,10 +178,10 @@ Design preferences for contributors live in [`.unslop-anything/chart.md`](.unslo
 
 This repository provides a broad **foundation**, not an assertion that all features have passed production validation.
 
-- One bootstrapped admin and workspace. Enterprise multi-tenant isolation, end-user self-registration and full RBAC are not implemented.
+- One workspace per installation. Owner-managed staff roles (owner/admin/agent/viewer) have server-side permissions, but **enterprise multi-tenant isolation, self-service signup, MFA, invitations and a granular custom-permission system are not implemented**.
 - A live model and Qdrant service are required for fully functioning semantic RAG; without them the safe lexical/excerpt path is used.
 - Real Messenger/WhatsApp/Telegram end-to-end tests require valid external provider accounts, approved permissions, and HTTPS endpoints.
-- No built-in CRM, automatic ticket engine, elaborate workflow builder, voice, omnichannel contact identity unification, or attachment relay yet.
+- Built-in ticket tracking and manual support reports are implemented, but **automated ticket workflows, SLA rules, CRM sync, voice, contact identity merge and attachment relay** are not included yet.
 - Document-level permissions, source review/approval, citation-veracity evaluation, automated model benchmark suites, dead-letter queue UI, provider reconciliation and idempotent at-most-once external delivery are future production milestones.
 - API and widget use application-level rate limits; before open public deployment also add gateway/WAF quotas and abusive automation detection. Do not assume page-origin allowlists alone enforce server authorization.
 - Production requires TLS, reverse-proxy hardening, database backups, secret rotation, retention/deletion policy, abuse monitoring and independent security/performance validation.
